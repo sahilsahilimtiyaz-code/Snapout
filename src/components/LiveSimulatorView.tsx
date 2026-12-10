@@ -38,6 +38,18 @@ import {
 } from '../utils/providerConfig';
 import { fetchLiveRoast, fetchRoastVoice } from '../utils/api';
 import { createRoastAudioController } from '../utils/audioPlayer';
+import {
+  speakWithNativeOrBrowserEngine,
+  stopSnapOutEngineVoice,
+} from '../utils/engineVoice';
+import {
+  armQuickNativeTestLock,
+  detectPermissionEnvironment,
+  hasNativeHttpBridge,
+  serializeNativeGuardianConfig,
+  showNativeLockOverlay,
+  syncNativeGuardianConfig,
+} from '../utils/nativeBridge';
 import { LockScreenOverlay } from './LockScreenOverlay';
 
 interface LiveSimulatorViewProps {
@@ -159,6 +171,7 @@ export function LiveSimulatorView({
 
   const stopAudio = useCallback(() => {
     audioControllerRef.current.stop();
+    stopSnapOutEngineVoice();
     setIsSpeaking(false);
   }, []);
 
@@ -276,6 +289,30 @@ export function LiveSimulatorView({
         setRoastLoading(false);
 
         if (state.autoSpeakVoice) {
+          if (state.ttsConfig.provider === 'snapout-engine' && hasNativeHttpBridge()) {
+            try {
+              await speakWithNativeOrBrowserEngine({
+                text: roastRes.roastText,
+                personaId: state.personaId,
+                callbacks: {
+                  onStart: () => setIsSpeaking(true),
+                  onEnd: () => setIsSpeaking(false),
+                  onError: (msg) => {
+                    setIsSpeaking(false);
+                    setVoiceError(msg);
+                  },
+                },
+              });
+            } catch (engErr) {
+              setVoiceError(
+                engErr instanceof Error
+                  ? engErr.message
+                  : 'Unable to speak using SnapOut Pro Engine.'
+              );
+            }
+            return;
+          }
+
           setVoiceLoading(true);
           try {
             const ttsRes = await fetchRoastVoice({
@@ -294,11 +331,30 @@ export function LiveSimulatorView({
             playBase64Audio(ttsRes.audioBase64, ttsRes.mimeType);
           } catch (voiceErr) {
             setVoiceLoading(false);
-            setVoiceError(
-              voiceErr instanceof Error
-                ? voiceErr.message
-                : 'Unable to synthesize roast voice.'
-            );
+            if (state.fallbackToEngineVoice || state.ttsConfig.provider === 'snapout-engine') {
+              try {
+                await speakWithNativeOrBrowserEngine({
+                  text: roastRes.roastText,
+                  personaId: state.personaId,
+                  callbacks: {
+                    onStart: () => setIsSpeaking(true),
+                    onEnd: () => setIsSpeaking(false),
+                  },
+                });
+              } catch {
+                setVoiceError(
+                  voiceErr instanceof Error
+                    ? voiceErr.message
+                    : 'Unable to synthesize roast voice.'
+                );
+              }
+            } else {
+              setVoiceError(
+                voiceErr instanceof Error
+                  ? voiceErr.message
+                  : 'Unable to synthesize roast voice.'
+              );
+            }
           }
         }
       } catch (err) {
@@ -327,6 +383,7 @@ export function LiveSimulatorView({
       state.aiConfig,
       state.autoSpeakVoice,
       state.backendUrl,
+      state.fallbackToEngineVoice,
       state.intensity,
       state.personaId,
       state.screenAwareness,
@@ -410,9 +467,49 @@ export function LiveSimulatorView({
     const target = Math.max(0, thresholdSeconds - 5);
     setSessionSeconds(target);
     setReelsWatched((prev) => Math.max(prev, 22));
-    setGraceBanner(
-      `Jumped to ${formatDuration(target)} — 5 seconds until ${activeApp.name} locks.`
-    );
+    const isApk = detectPermissionEnvironment() === 'android-apk';
+    if (isApk) {
+      void syncNativeGuardianConfig(serializeNativeGuardianConfig(state));
+      void armQuickNativeTestLock(activeApp.packageName, 5);
+      setGraceBanner(
+        `Armed! Stay here OR switch to ${activeApp.name} now — SnapOut will lock your phone full-screen in 5 seconds.`
+      );
+    } else {
+      setGraceBanner(
+        `Jumped to ${formatDuration(target)} — 5 seconds until ${activeApp.name} locks full-screen.`
+      );
+    }
+  };
+
+  const handleArmRealAppLock = async () => {
+    if (!state.shieldArmed) {
+      onArmShield();
+    }
+    await syncNativeGuardianConfig(serializeNativeGuardianConfig({ ...state, shieldArmed: true }));
+    const armed = await armQuickNativeTestLock(activeApp.packageName, 5);
+    if (armed) {
+      setGraceBanner(
+        `Real phone lock armed for ${activeApp.name}! Switch to ${activeApp.name} right now — SnapOut will cover your entire phone screen in 5 seconds.`
+      );
+    } else {
+      setGraceBanner(
+        `On the installed Android APK, this arms a 5-second full-screen lock directly over ${activeApp.name}. Use "Trigger Roast & Lock Now" to test full-screen lock here.`
+      );
+    }
+  };
+
+  const handleTriggerNativeSystemOverlay = async () => {
+    await syncNativeGuardianConfig(serializeNativeGuardianConfig({ ...state, shieldArmed: true }));
+    const shown = await showNativeLockOverlay({
+      appName: activeApp.name,
+      packageName: activeApp.packageName,
+      sessionSeconds: Math.max(sessionSeconds, thresholdSeconds),
+      totalDailySeconds: daily.totalSecondsToday,
+      visibleScreenText: `${currentReel.creator} — ${currentReel.caption}`,
+    });
+    if (!shown) {
+      handleTriggerNow();
+    }
   };
 
   const handleFastForward = () => {
@@ -451,6 +548,17 @@ export function LiveSimulatorView({
       return;
     }
     if (!roastText) return;
+    if (state.ttsConfig.provider === 'snapout-engine' && hasNativeHttpBridge()) {
+      await speakWithNativeOrBrowserEngine({
+        text: roastText,
+        personaId: state.personaId,
+        callbacks: {
+          onStart: () => setIsSpeaking(true),
+          onEnd: () => setIsSpeaking(false),
+        },
+      });
+      return;
+    }
     setVoiceLoading(true);
     setVoiceError(null);
     try {
@@ -467,6 +575,21 @@ export function LiveSimulatorView({
       playBase64Audio(ttsRes.audioBase64, ttsRes.mimeType);
     } catch (err) {
       setVoiceLoading(false);
+      if (state.fallbackToEngineVoice || state.ttsConfig.provider === 'snapout-engine') {
+        try {
+          await speakWithNativeOrBrowserEngine({
+            text: roastText,
+            personaId: state.personaId,
+            callbacks: {
+              onStart: () => setIsSpeaking(true),
+              onEnd: () => setIsSpeaking(false),
+            },
+          });
+          return;
+        } catch {
+          // Fall through to error message
+        }
+      }
       setVoiceError(
         err instanceof Error ? err.message : 'Unable to synthesize audio.'
       );
@@ -819,17 +942,30 @@ export function LiveSimulatorView({
             </div>
           </div>
 
-          {/* Instant Trigger & Time Accelerator Controls */}
+          {/* Instant Trigger & Real Android Cross-App Lock Controls */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <motion.button
               type="button"
               whileTap={{ scale: 0.97 }}
               onClick={handleTriggerNow}
               disabled={isLocked}
+              data-testid="trigger-lock-now-btn"
               className="min-h-[48px] px-4 py-3 rounded-2xl bg-[#FF4D1C] hover:bg-[#FF5E33] disabled:opacity-45 text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors shadow-[0_8px_22px_-6px_rgba(255,77,28,0.65)]"
             >
               <Zap className="w-4 h-4" aria-hidden="true" />
-              <span>Trigger Roast & Lock Now</span>
+              <span>Trigger Full-Screen Lock Now</span>
+            </motion.button>
+
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.97 }}
+              onClick={() => void handleArmRealAppLock()}
+              disabled={isLocked}
+              data-testid="arm-real-app-lock-btn"
+              className="min-h-[48px] px-4 py-3 rounded-2xl bg-[#1A1D26] hover:bg-[#232734] border border-[#FF4D1C]/35 disabled:opacity-45 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
+            >
+              <ShieldAlert className="w-4 h-4 text-[#FF7A54]" aria-hidden="true" />
+              <span>Arm 5s Lock Over Real {activeApp.feedType}</span>
             </motion.button>
 
             <motion.button
@@ -837,7 +973,7 @@ export function LiveSimulatorView({
               whileTap={{ scale: 0.97 }}
               onClick={handleJumpNearLimit}
               disabled={isLocked}
-              className="min-h-[48px] px-4 py-3 rounded-2xl bg-[#1A1D26] hover:bg-[#232734] border border-white/[0.1] disabled:opacity-45 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
+              className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#161922] hover:bg-[#1E222E] border border-white/[0.08] disabled:opacity-45 text-[#D1D5DF] text-xs font-semibold flex items-center justify-center gap-2 transition-colors"
             >
               <Clock className="w-4 h-4 text-[#FF7A54]" aria-hidden="true" />
               <span>
@@ -845,22 +981,33 @@ export function LiveSimulatorView({
               </span>
             </motion.button>
 
-            <button
-              type="button"
-              onClick={handleFastForward}
-              disabled={isLocked}
-              className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#161922] hover:bg-[#1E222E] border border-white/[0.08] disabled:opacity-45 text-[#D1D5DF] text-xs font-semibold flex items-center justify-center gap-2 transition-colors"
-            >
-              <FastForward className="w-4 h-4" aria-hidden="true" />
-              <span>Fast-Forward +2 Min</span>
-            </button>
+            {detectPermissionEnvironment() === 'android-apk' ? (
+              <button
+                type="button"
+                onClick={() => void handleTriggerNativeSystemOverlay()}
+                className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#161922] hover:bg-[#1E222E] border border-white/[0.08] text-[#D1D5DF] text-xs font-semibold flex items-center justify-center gap-2 transition-colors"
+              >
+                <Zap className="w-4 h-4 text-[#FF7A54]" aria-hidden="true" />
+                <span>Test Android System Overlay</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleFastForward}
+                disabled={isLocked}
+                className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#161922] hover:bg-[#1E222E] border border-white/[0.08] disabled:opacity-45 text-[#D1D5DF] text-xs font-semibold flex items-center justify-center gap-2 transition-colors"
+              >
+                <FastForward className="w-4 h-4" aria-hidden="true" />
+                <span>Fast-Forward +2 Min</span>
+              </button>
+            )}
 
             <button
               type="button"
               onClick={handleResetSession}
-              className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#161922] hover:bg-[#1E222E] border border-white/[0.08] text-[#D1D5DF] text-xs font-semibold flex items-center justify-center gap-2 transition-colors"
+              className="sm:col-span-2 min-h-[42px] px-4 py-2 rounded-xl bg-[#12151D] hover:bg-[#1A1E29] border border-white/[0.07] text-[#9BA1AE] hover:text-white text-xs font-semibold flex items-center justify-center gap-2 transition-colors"
             >
-              <RotateCcw className="w-4 h-4" aria-hidden="true" />
+              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Reset Session Timer</span>
             </button>
           </div>

@@ -105,6 +105,7 @@ export const INITIAL_GUARDIAN_STATE: GuardianState = {
   intensity: 'savage',
   challengeMode: 'math',
   autoSpeakVoice: true,
+  fallbackToEngineVoice: true,
   streakDays: 6,
   totalMinutesSaved: 215,
   permissions: {

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { motion } from 'motion/react';
 import {
   AlertTriangle,
@@ -7,6 +8,7 @@ import {
   RefreshCw,
   RotateCcw,
   Settings,
+  ShieldAlert,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -76,6 +78,18 @@ export function LockScreenOverlay({
 
   // Shared validation error message
   const [challengeError, setChallengeError] = useState<string | null>(null);
+
+  // Lock background page scroll while full-screen lock is active
+  useEffect(() => {
+    const prevOverflow = document.body.style.overflow;
+    const prevOverscroll = document.body.style.overscrollBehavior;
+    document.body.style.overflow = 'hidden';
+    document.body.style.overscrollBehavior = 'none';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      document.body.style.overscrollBehavior = prevOverscroll;
+    };
+  }, []);
 
   const playMemorySequence = () => {
     if (challenge.type !== 'memory' || !challenge.memorySequence) return;
@@ -159,273 +173,316 @@ export function LockScreenOverlay({
 
   const currentMath = challenge.mathProblems?.[mathIndex];
 
-  return (
+  const overlayContent = (
     <motion.div
       role="dialog"
       aria-modal="true"
       aria-label={`${appName} locked by SnapOut`}
       data-testid="lock-screen-overlay"
-      initial={{ opacity: 0, scale: 0.96 }}
-      animate={{ opacity: 1, scale: 1 }}
-      exit={{ opacity: 0, scale: 0.98 }}
-      transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-      className="absolute inset-0 z-30 bg-[#0A0B0E]/96 backdrop-blur-2xl flex flex-col justify-between p-5 overflow-y-auto"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+      className="fixed inset-0 z-[120] w-screen h-[100dvh] bg-[#07080C] text-white overflow-y-auto overscroll-none"
+      style={{
+        paddingTop: 'max(1.25rem, env(safe-area-inset-top, 0px))',
+        paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom, 0px))',
+      }}
     >
-      {/* Top Lock Banner */}
-      <div className="space-y-4">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-[#FF4D1C]/20 border border-[#FF4D1C]/40 flex items-center justify-center shrink-0">
-              <Lock className="w-4 h-4 text-[#FF4D1C]" aria-hidden="true" />
-            </div>
-            <div className="min-w-0">
-              <p className="font-display text-sm font-extrabold tracking-tight text-white truncate">
-                {appName} Locked
-              </p>
-              <p className="text-[11px] text-[#9BA1AE] tabular-nums whitespace-nowrap">
-                {formatDuration(sessionSeconds)} · {reelsWatched} clips ·{' '}
-                {formatMinutesReadable(totalDailySeconds + sessionSeconds)} today
-              </p>
-            </div>
-          </div>
+      {/* Subtle Top Alert Glow */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-x-0 top-0 h-64 bg-gradient-to-b from-[#FF4D1C]/20 via-[#FF4D1C]/6 to-transparent"
+      />
 
-          <motion.button
-            type="button"
-            whileTap={{ scale: 0.95 }}
-            onClick={isSpeaking ? onStopVoice : onReplayVoice}
-            disabled={voiceLoading || (!hasAudio && !roastText)}
-            aria-label={isSpeaking ? 'Mute AI roast voice' : 'Play AI roast voice'}
-            className="min-h-[40px] min-w-[40px] px-3 rounded-xl bg-[#181B23] border border-white/[0.1] text-white text-xs font-medium flex items-center gap-1.5 hover:bg-[#222633] disabled:opacity-40 transition-colors shrink-0"
-          >
-            {isSpeaking ? (
-              <VolumeX className="w-4 h-4 text-[#FF4D1C]" aria-hidden="true" />
-            ) : (
-              <Volume2 className="w-4 h-4 text-[#FF4D1C]" aria-hidden="true" />
-            )}
-            <span>{voiceLoading ? 'Voice...' : isSpeaking ? 'Mute' : 'Speak'}</span>
-          </motion.button>
-        </div>
-
-        {/* Live AI Roast Transcript & Waveform */}
-        <div className="bg-[#14171F] border border-white/[0.1] rounded-2xl p-4 space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-semibold text-[#FF7A54]">
-              {persona.name} · Voice Interrupt
-            </p>
-            <div className="flex items-center gap-1 h-4" aria-hidden="true">
-              {[0, 1, 2, 3, 4, 5].map((bar) => (
-                <span
-                  key={bar}
-                  className={`w-1 rounded-full bg-[#FF4D1C] ${
-                    isSpeaking ? 'voice-bar h-4' : 'h-1.5 opacity-40'
-                  }`}
-                  style={
-                    isSpeaking
-                      ? { animationDelay: `${bar * 90}ms` }
-                      : undefined
-                  }
-                />
-              ))}
-            </div>
-          </div>
-
-          {roastLoading ? (
-            <div className="space-y-2 py-1" aria-live="polite">
-              <div className="h-3.5 bg-white/[0.08] rounded w-11/12" />
-              <div className="h-3.5 bg-white/[0.08] rounded w-4/5" />
-              <p className="text-xs text-[#8E95A4]">
-                Analyzing your live screen time for a custom roast...
-              </p>
-            </div>
-          ) : roastError ? (
-            <div className="space-y-2.5" role="alert">
-              <div className="flex items-start gap-2 text-xs text-[#FCA5A5]">
-                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-                <span>{roastError}</span>
+      <div className="relative z-10 min-h-full w-full max-w-lg mx-auto px-5 py-4 flex flex-col justify-between gap-6">
+        {/* Top Lock Banner */}
+        <div className="space-y-5">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-11 h-11 rounded-2xl bg-[#FF4D1C]/20 border border-[#FF4D1C]/45 flex items-center justify-center shrink-0 shadow-[0_0_24px_rgba(255,77,28,0.28)]">
+                <Lock className="w-5 h-5 text-[#FF4D1C]" aria-hidden="true" />
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={onRetryRoast}
-                  className="min-h-[38px] px-3 py-1.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] text-xs font-medium text-white inline-flex items-center gap-1.5 transition-colors"
-                >
-                  <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Retry AI Roast</span>
-                </button>
-                {onOpenSettings && (
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-md bg-[#FF4D1C] text-white">
+                    Screen Locked
+                  </span>
+                </div>
+                <h2 className="font-display text-base sm:text-xl font-extrabold tracking-tight text-white truncate mt-1">
+                  {appName}
+                </h2>
+              </div>
+            </div>
+
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.95 }}
+              onClick={isSpeaking ? onStopVoice : onReplayVoice}
+              disabled={voiceLoading || (!hasAudio && !roastText)}
+              aria-label={isSpeaking ? 'Mute AI roast voice' : 'Play AI roast voice'}
+              className="min-h-[44px] min-w-[44px] px-3.5 rounded-xl bg-[#161923] border border-white/[0.12] text-white text-xs font-semibold flex items-center gap-1.5 hover:bg-[#222633] disabled:opacity-40 transition-colors shrink-0"
+            >
+              {isSpeaking ? (
+                <VolumeX className="w-4 h-4 text-[#FF4D1C]" aria-hidden="true" />
+              ) : (
+                <Volume2 className="w-4 h-4 text-[#FF4D1C]" aria-hidden="true" />
+              )}
+              <span>{voiceLoading ? 'Voice...' : isSpeaking ? 'Mute' : 'Speak'}</span>
+            </motion.button>
+          </div>
+
+          {/* Live Screen Time Telemetry Bar */}
+          <div className="grid grid-cols-3 gap-2.5 bg-[#10131B] border border-white/[0.08] rounded-2xl p-3 text-center">
+            <div>
+              <p className="text-[11px] text-[#8E95A4]">Session</p>
+              <p className="font-mono text-sm sm:text-base font-bold text-[#FF7A54] tabular-nums mt-0.5">
+                {formatDuration(sessionSeconds)}
+              </p>
+            </div>
+            <div className="border-x border-white/[0.08]">
+              <p className="text-[11px] text-[#8E95A4]">Clips Watched</p>
+              <p className="font-mono text-sm sm:text-base font-bold text-white tabular-nums mt-0.5">
+                {reelsWatched}
+              </p>
+            </div>
+            <div>
+              <p className="text-[11px] text-[#8E95A4]">Today Total</p>
+              <p className="font-mono text-sm sm:text-base font-bold text-white tabular-nums mt-0.5">
+                {formatMinutesReadable(totalDailySeconds + sessionSeconds)}
+              </p>
+            </div>
+          </div>
+
+          {/* Live AI Roast Transcript & Waveform */}
+          <div className="bg-[#131620] border border-[#FF4D1C]/25 rounded-2xl p-5 space-y-3 shadow-[0_12px_36px_-16px_rgba(0,0,0,0.8)]">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <ShieldAlert className="w-4 h-4 text-[#FF4D1C]" aria-hidden="true" />
+                <p className="text-xs font-semibold text-[#FF7A54]">
+                  {persona.name} · Voice Interrupt
+                </p>
+              </div>
+              <div className="flex items-center gap-1 h-4" aria-hidden="true">
+                {[0, 1, 2, 3, 4, 5].map((bar) => (
+                  <span
+                    key={bar}
+                    className={`w-1 rounded-full bg-[#FF4D1C] ${
+                      isSpeaking ? 'voice-bar h-4' : 'h-1.5 opacity-40'
+                    }`}
+                    style={
+                      isSpeaking
+                        ? { animationDelay: `${bar * 90}ms` }
+                        : undefined
+                    }
+                  />
+                ))}
+              </div>
+            </div>
+
+            {roastLoading ? (
+              <div className="space-y-2.5 py-1" aria-live="polite">
+                <div className="h-3.5 bg-white/[0.08] rounded w-11/12 animate-pulse" />
+                <div className="h-3.5 bg-white/[0.08] rounded w-4/5 animate-pulse" />
+                <p className="text-xs text-[#8E95A4]">
+                  Analyzing your live screen time for a custom roast...
+                </p>
+              </div>
+            ) : roastError ? (
+              <div className="space-y-3" role="alert">
+                <div className="flex items-start gap-2 text-xs text-[#FCA5A5]">
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                  <span>{roastError}</span>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    onClick={onOpenSettings}
-                    className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[#1A1D26] border border-white/[0.1] hover:bg-[#232735] text-xs font-medium text-[#CBD0DB] hover:text-white inline-flex items-center gap-1.5 transition-colors"
+                    onClick={onRetryRoast}
+                    className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] text-xs font-medium text-white inline-flex items-center gap-1.5 transition-colors"
                   >
-                    <Settings className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Open Settings</span>
+                    <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Retry AI Roast</span>
                   </button>
-                )}
+                  {onOpenSettings && (
+                    <button
+                      type="button"
+                      onClick={onOpenSettings}
+                      className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-[#1A1D26] border border-white/[0.1] hover:bg-[#232735] text-xs font-medium text-[#CBD0DB] hover:text-white inline-flex items-center gap-1.5 transition-colors"
+                    >
+                      <Settings className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Open Settings</span>
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
-          ) : (
-            <p
-              data-testid="roast-transcript"
-              className="text-sm sm:text-[15px] leading-relaxed text-white font-medium"
-            >
-              “{roastText}”
-            </p>
-          )}
-
-          {voiceError && !roastError && (
-            <p className="text-[11px] text-[#FBBF24]" role="status">
-              Audio note: {voiceError}
-            </p>
-          )}
-        </div>
-
-        {/* Unlock Challenge Section */}
-        <div className="bg-[#12141A] border border-white/[0.08] rounded-2xl p-4 space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="font-display text-sm font-bold text-white">
-              {challenge.type === 'math' && 'Solve 3 Math Checks to Unlock'}
-              {challenge.type === 'phrase' && 'Type Focus Pledge to Unlock'}
-              {challenge.type === 'memory' && 'Repeat 4-Tile Pattern to Unlock'}
-            </h3>
-            {challenge.type === 'math' && challenge.mathProblems && (
-              <span className="font-mono text-xs text-[#9BA1AE] tabular-nums">
-                {mathIndex + 1} / {challenge.mathProblems.length}
-              </span>
-            )}
-            {challenge.type === 'memory' && challenge.memorySequence && (
-              <button
-                type="button"
-                onClick={playMemorySequence}
-                disabled={isShowingPattern}
-                className="text-xs font-medium text-[#FF7A54] hover:text-white inline-flex items-center gap-1 disabled:opacity-40"
+            ) : (
+              <p
+                data-testid="roast-transcript"
+                className="text-base sm:text-lg leading-relaxed text-white font-medium"
               >
-                <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Replay</span>
-              </button>
+                “{roastText}”
+              </p>
+            )}
+
+            {voiceError && !roastError && (
+              <p className="text-xs text-[#FBBF24]" role="status">
+                Audio note: {voiceError}
+              </p>
             )}
           </div>
 
-          {challenge.type === 'math' && currentMath && (
-            <form onSubmit={handleMathSubmit} className="space-y-3">
-              <div className="flex items-center justify-between gap-3 bg-[#0A0B0E] border border-white/[0.08] rounded-xl px-4 py-3">
-                <span className="font-mono text-xl font-bold text-white tabular-nums">
-                  {currentMath.prompt} =
+          {/* Unlock Challenge Section */}
+          <div className="bg-[#11141C] border border-white/[0.1] rounded-2xl p-5 space-y-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="font-display text-sm sm:text-base font-bold text-white">
+                {challenge.type === 'math' && 'Solve 3 Math Checks to Unlock'}
+                {challenge.type === 'phrase' && 'Type Focus Pledge to Unlock'}
+                {challenge.type === 'memory' && 'Repeat 4-Tile Pattern to Unlock'}
+              </h3>
+              {challenge.type === 'math' && challenge.mathProblems && (
+                <span className="font-mono text-xs text-[#9BA1AE] tabular-nums">
+                  {mathIndex + 1} / {challenge.mathProblems.length}
                 </span>
-                <label htmlFor="math-unlock-input" className="sr-only">
-                  Answer for {currentMath.prompt}
+              )}
+              {challenge.type === 'memory' && challenge.memorySequence && (
+                <button
+                  type="button"
+                  onClick={playMemorySequence}
+                  disabled={isShowingPattern}
+                  className="text-xs font-medium text-[#FF7A54] hover:text-white inline-flex items-center gap-1 disabled:opacity-40"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Replay</span>
+                </button>
+              )}
+            </div>
+
+            {challenge.type === 'math' && currentMath && (
+              <form onSubmit={handleMathSubmit} className="space-y-3">
+                <div className="flex items-center justify-between gap-3 bg-[#090B10] border border-white/[0.1] rounded-xl px-4 py-3.5">
+                  <span className="font-mono text-2xl font-bold text-white tabular-nums">
+                    {currentMath.prompt} =
+                  </span>
+                  <label htmlFor="math-unlock-input" className="sr-only">
+                    Answer for {currentMath.prompt}
+                  </label>
+                  <input
+                    id="math-unlock-input"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    value={mathInput}
+                    onChange={(e) => {
+                      setMathInput(e.target.value);
+                      if (challengeError) setChallengeError(null);
+                    }}
+                    placeholder="?"
+                    className="w-28 bg-[#181B25] border border-white/[0.16] focus:border-[#FF4D1C] rounded-xl px-3 py-2.5 text-right font-mono text-xl font-bold text-white focus:outline-none tabular-nums"
+                  />
+                </div>
+
+                <motion.button
+                  type="submit"
+                  whileTap={{ scale: 0.98 }}
+                  className="w-full min-h-[48px] rounded-xl bg-white text-[#0A0B0E] hover:bg-[#E5E7EB] text-sm font-bold transition-colors"
+                >
+                  {mathIndex + 1 === (challenge.mathProblems?.length ?? 3)
+                    ? 'Verify & Unlock App'
+                    : 'Check Answer'}
+                </motion.button>
+              </form>
+            )}
+
+            {challenge.type === 'phrase' && challenge.targetPhrase && (
+              <form onSubmit={handlePhraseSubmit} className="space-y-3">
+                <p className="text-sm text-[#CBD0DB] bg-[#090B10] border border-white/[0.08] rounded-xl px-4 py-3 select-none">
+                  {challenge.targetPhrase}
+                </p>
+                <label htmlFor="phrase-unlock-input" className="sr-only">
+                  Type the focus pledge exactly
                 </label>
                 <input
-                  id="math-unlock-input"
+                  id="phrase-unlock-input"
                   type="text"
-                  inputMode="numeric"
                   autoComplete="off"
-                  value={mathInput}
+                  value={phraseInput}
                   onChange={(e) => {
-                    setMathInput(e.target.value);
+                    setPhraseInput(e.target.value);
                     if (challengeError) setChallengeError(null);
                   }}
-                  placeholder="?"
-                  className="w-24 bg-[#181B23] border border-white/[0.14] focus:border-[#FF4D1C] rounded-lg px-3 py-2 text-right font-mono text-lg font-bold text-white focus:outline-none tabular-nums"
+                  placeholder="Type the pledge above..."
+                  className="w-full min-h-[48px] bg-[#090B10] border border-white/[0.14] focus:border-[#FF4D1C] rounded-xl px-4 py-3 text-sm text-white placeholder:text-[#6B7280] focus:outline-none"
                 />
+                <motion.button
+                  type="submit"
+                  whileTap={{ scale: 0.98 }}
+                  className="w-full min-h-[48px] rounded-xl bg-white text-[#0A0B0E] hover:bg-[#E5E7EB] text-sm font-bold transition-colors"
+                >
+                  Verify Pledge & Unlock
+                </motion.button>
+              </form>
+            )}
+
+            {challenge.type === 'memory' && challenge.memorySequence && (
+              <div className="space-y-3">
+                <p className="text-xs text-[#9BA1AE] tabular-nums">
+                  {isShowingPattern
+                    ? 'Watch the highlighted tiles...'
+                    : `Tap tiles in order (${memoryEntered.length} of ${challenge.memorySequence.length})`}
+                </p>
+                <div className="grid grid-cols-3 gap-2.5">
+                  {Array.from({ length: 9 }).map((_, tile) => {
+                    const isFlashing = activeFlashTile === tile;
+                    const isPicked = memoryEntered.includes(tile);
+                    return (
+                      <button
+                        key={tile}
+                        type="button"
+                        disabled={isShowingPattern}
+                        aria-label={`Memory tile ${tile + 1}`}
+                        onClick={() => handleMemoryTileClick(tile)}
+                        className={`h-14 rounded-xl border font-mono text-base font-bold transition-all ${
+                          isFlashing
+                            ? 'bg-[#FF4D1C] border-[#FF7A54] text-white scale-[0.97]'
+                            : isPicked
+                              ? 'bg-[#22C55E]/25 border-[#4ADE80]/50 text-[#86EFAC]'
+                              : 'bg-[#090B10] border-white/[0.12] text-[#8E95A4] hover:border-white/30'
+                        }`}
+                      >
+                        {tile + 1}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
+            )}
 
-              <motion.button
-                type="submit"
-                whileTap={{ scale: 0.98 }}
-                className="w-full min-h-[44px] rounded-xl bg-white text-[#0A0B0E] hover:bg-[#E5E7EB] text-sm font-bold transition-colors"
-              >
-                {mathIndex + 1 === (challenge.mathProblems?.length ?? 3)
-                  ? 'Verify & Unlock App'
-                  : 'Check Answer'}
-              </motion.button>
-            </form>
-          )}
-
-          {challenge.type === 'phrase' && challenge.targetPhrase && (
-            <form onSubmit={handlePhraseSubmit} className="space-y-3">
-              <p className="text-xs text-[#CBD0DB] bg-[#0A0B0E] border border-white/[0.08] rounded-xl px-3.5 py-2.5 select-none">
-                {challenge.targetPhrase}
+            {challengeError && (
+              <p className="text-xs text-[#FCA5A5] font-medium" role="alert">
+                {challengeError}
               </p>
-              <label htmlFor="phrase-unlock-input" className="sr-only">
-                Type the focus pledge exactly
-              </label>
-              <input
-                id="phrase-unlock-input"
-                type="text"
-                autoComplete="off"
-                value={phraseInput}
-                onChange={(e) => {
-                  setPhraseInput(e.target.value);
-                  if (challengeError) setChallengeError(null);
-                }}
-                placeholder="Type the pledge above..."
-                className="w-full min-h-[44px] bg-[#0A0B0E] border border-white/[0.14] focus:border-[#FF4D1C] rounded-xl px-3.5 py-2.5 text-sm text-white placeholder:text-[#6B7280] focus:outline-none"
-              />
-              <motion.button
-                type="submit"
-                whileTap={{ scale: 0.98 }}
-                className="w-full min-h-[44px] rounded-xl bg-white text-[#0A0B0E] hover:bg-[#E5E7EB] text-sm font-bold transition-colors"
-              >
-                Verify Pledge & Unlock
-              </motion.button>
-            </form>
-          )}
-
-          {challenge.type === 'memory' && challenge.memorySequence && (
-            <div className="space-y-2.5">
-              <p className="text-xs text-[#9BA1AE] tabular-nums">
-                {isShowingPattern
-                  ? 'Watch the highlighted tiles...'
-                  : `Tap tiles in order (${memoryEntered.length} of ${challenge.memorySequence.length})`}
-              </p>
-              <div className="grid grid-cols-3 gap-2">
-                {Array.from({ length: 9 }).map((_, tile) => {
-                  const isFlashing = activeFlashTile === tile;
-                  const isPicked = memoryEntered.includes(tile);
-                  return (
-                    <button
-                      key={tile}
-                      type="button"
-                      disabled={isShowingPattern}
-                      aria-label={`Memory tile ${tile + 1}`}
-                      onClick={() => handleMemoryTileClick(tile)}
-                      className={`h-12 rounded-xl border font-mono text-sm font-bold transition-all ${
-                        isFlashing
-                          ? 'bg-[#FF4D1C] border-[#FF7A54] text-white scale-[0.97]'
-                          : isPicked
-                            ? 'bg-[#22C55E]/25 border-[#4ADE80]/50 text-[#86EFAC]'
-                            : 'bg-[#0A0B0E] border-white/[0.1] text-[#8E95A4] hover:border-white/30'
-                      }`}
-                    >
-                      {tile + 1}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {challengeError && (
-            <p className="text-xs text-[#FCA5A5] font-medium" role="alert">
-              {challengeError}
-            </p>
-          )}
+            )}
+          </div>
         </div>
-      </div>
 
-      {/* Healthy Exit Primary CTA */}
-      <div className="pt-4">
-        <motion.button
-          type="button"
-          whileTap={{ scale: 0.98 }}
-          onClick={onWalkAway}
-          className="w-full min-h-[48px] rounded-2xl bg-[#FF4D1C] hover:bg-[#FF5E33] text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors shadow-[0_8px_22px_-6px_rgba(255,77,28,0.65)]"
-        >
-          <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
-          <span>Close App & Bank +15m Streak</span>
-        </motion.button>
+        {/* Healthy Exit Primary CTA */}
+        <div className="pt-2">
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.98 }}
+            onClick={onWalkAway}
+            className="w-full min-h-[52px] rounded-2xl bg-[#FF4D1C] hover:bg-[#FF5E33] text-white text-sm sm:text-base font-bold flex items-center justify-center gap-2 transition-colors shadow-[0_10px_28px_-6px_rgba(255,77,28,0.65)]"
+          >
+            <CheckCircle2 className="w-5 h-5" aria-hidden="true" />
+            <span>Close App & Bank +15m Streak</span>
+          </motion.button>
+        </div>
       </div>
     </motion.div>
   );
+
+  if (typeof document !== 'undefined') {
+    return createPortal(overlayContent, document.body);
+  }
+  return overlayContent;
 }

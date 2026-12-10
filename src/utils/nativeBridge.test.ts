@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { INITIAL_GUARDIAN_STATE } from '../data/seedData';
 import { computeViewportFit } from './viewportFit';
-import { getMissingPermissionKeys } from './nativeBridge';
+import {
+  getMissingPermissionKeys,
+  serializeNativeGuardianConfig,
+} from './nativeBridge';
 
 test('computeViewportFit scales cleanly across compact, standard, large phones, and desktop', () => {
   const compact = computeViewportFit(360, 740, 'auto');
@@ -68,4 +72,38 @@ test('getMissingPermissionKeys requires all 5 permissions on Android APK and onl
     voiceInterruptEngine: true,
   };
   assert.equal(getMissingPermissionKeys(allGranted, 'android-apk').length, 0);
+});
+
+test('serializeNativeGuardianConfig packages per-app limits and AI/TTS keys for Android AccessibilityService', () => {
+  const customState = {
+    ...INITIAL_GUARDIAN_STATE,
+    shieldArmed: true,
+    fallbackToEngineVoice: true,
+    apps: INITIAL_GUARDIAN_STATE.apps.map((app) =>
+      app.id === 'shorts' ? { ...app, limitMinutes: 2, enabled: true } : app
+    ),
+    aiConfig: {
+      provider: 'openrouter' as const,
+      model: 'openai/gpt-4o-mini',
+      apiKey: 'sk-or-test-key',
+    },
+    ttsConfig: {
+      provider: 'fish-audio' as const,
+      apiKey: 'fish-key-123',
+      voiceId: 'voice-id-999',
+      modelId: 's2.1-pro-free',
+    },
+  };
+
+  const parsed = JSON.parse(serializeNativeGuardianConfig(customState));
+  assert.equal(parsed.shieldArmed, true);
+  assert.equal(parsed.fallbackToEngineVoice, true);
+  assert.equal(parsed.aiConfig.provider, 'openrouter');
+  assert.equal(parsed.aiConfig.apiKey, 'sk-or-test-key');
+  assert.equal(parsed.ttsConfig.modelId, 's2.1-pro-free');
+
+  const yt = parsed.apps.find((a: { packageName: string }) => a.packageName === 'com.google.android.youtube');
+  assert.ok(yt);
+  assert.equal(yt.limitMinutes, 2);
+  assert.equal(yt.enabled, true);
 });

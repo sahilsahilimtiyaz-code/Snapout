@@ -13,12 +13,18 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.media.AudioAttributes;
+import android.media.AudioFocusRequest;
+import android.media.AudioManager;
 import android.media.MediaPlayer;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.PowerManager;
 import android.os.Process;
 import android.provider.Settings;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
+import android.speech.tts.Voice;
 import android.text.TextUtils;
 import android.util.Base64;
 import android.util.DisplayMetrics;
@@ -44,10 +50,13 @@ import java.util.Calendar;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 @CapacitorPlugin(name = "SnapOutGuardian")
 public class SnapOutGuardianPlugin extends Plugin {
@@ -65,8 +74,12 @@ public class SnapOutGuardianPlugin extends Plugin {
 
     private final ExecutorService ioExecutor = Executors.newCachedThreadPool();
     private final Object mediaLock = new Object();
+    private final Object ttsLock = new Object();
     private MediaPlayer activeMediaPlayer = null;
     private File activeAudioFile = null;
+    private TextToSpeech neuralTts = null;
+    private boolean neuralTtsReady = false;
+    private AudioFocusRequest activeFocusRequest = null;
 
     @PluginMethod
     public void getPermissionStatus(PluginCall call) {
@@ -312,6 +325,85 @@ public class SnapOutGuardianPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void syncGuardianConfig(PluginCall call) {
+        String configJson = call.getString("configJson", "");
+        try {
+            SharedPreferences prefs = getContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            prefs.edit()
+                    .putString(
+                            SnapOutAccessibilityService.PREF_GUARDIAN_CONFIG_JSON,
+                            configJson != null ? configJson : ""
+                    )
+                    .apply();
+            JSObject ret = new JSObject();
+            ret.put("synced", true);
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("Unable to sync guardian config: " + e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void armQuickNativeTestLock(PluginCall call) {
+        String packageName = call.getString("packageName", "");
+        int delaySeconds = call.getInt("delaySeconds", 5);
+        SnapOutAccessibilityService.armQuickTestLock(packageName, delaySeconds);
+        JSObject ret = new JSObject();
+        ret.put("armed", true);
+        ret.put("packageName", packageName != null ? packageName : "");
+        ret.put("delaySeconds", delaySeconds);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void showNativeLockOverlay(PluginCall call) {
+        final Context context = getContext();
+        if (!hasOverlayPermission(context)) {
+            call.reject("Display Over Other Apps permission is required to draw the full-screen phone lock.");
+            return;
+        }
+        String appName = call.getString("appName", "Guarded App");
+        String packageName = call.getString("packageName", "");
+        int sessionSeconds = call.getInt("sessionSeconds", 600);
+        int totalDailySeconds = call.getInt("totalDailySeconds", 1800);
+        String visibleScreenText = call.getString("visibleScreenText", "");
+
+        org.json.JSONObject config = new org.json.JSONObject();
+        try {
+            SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            String raw = prefs.getString(SnapOutAccessibilityService.PREF_GUARDIAN_CONFIG_JSON, "");
+            if (raw != null && !raw.trim().isEmpty()) {
+                config = new org.json.JSONObject(raw);
+            }
+        } catch (Exception ignored) {
+            // Use default config
+        }
+
+        boolean shown = SnapOutLockOverlayController.showLockOverlay(
+                context,
+                appName != null ? appName : "Guarded App",
+                packageName != null ? packageName : "",
+                Math.max(0, sessionSeconds),
+                Math.max(0, totalDailySeconds),
+                visibleScreenText != null ? visibleScreenText : SnapOutAccessibilityService.currentVisibleText,
+                config,
+                null
+        );
+
+        JSObject ret = new JSObject();
+        ret.put("shown", shown);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void dismissNativeLockOverlay(PluginCall call) {
+        SnapOutLockOverlayController.dismiss(getContext());
+        JSObject ret = new JSObject();
+        ret.put("dismissed", true);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
     public void getClipboardText(PluginCall call) {
         try {
             ClipboardManager clipboard = (ClipboardManager) getContext().getSystemService(Context.CLIPBOARD_SERVICE);
@@ -499,9 +591,294 @@ public class SnapOutGuardianPlugin extends Plugin {
         synchronized (mediaLock) {
             releaseActiveMediaLocked();
         }
+        synchronized (ttsLock) {
+            if (neuralTts != null) {
+                try {
+                    neuralTts.stop();
+                } catch (Exception ignored) {
+                    // Ignore stop errors
+                }
+            }
+        }
+        abandonDuckAudioFocus();
         JSObject ret = new JSObject();
         ret.put("stopped", true);
         call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void speakEngineVoice(PluginCall call) {
+        final String text = call.getString("text", "");
+        final String personaId = call.getString("personaId", "drill");
+        final float rate = call.getFloat("rate", 1.0f);
+        final float pitch = call.getFloat("pitch", 1.0f);
+
+        if (text == null || text.trim().isEmpty()) {
+            call.reject("Text is required for SnapOut Pro Engine voice.");
+            return;
+        }
+
+        ioExecutor.execute(() -> {
+            try {
+                TextToSpeech tts = ensureNeuralTtsReady();
+                if (tts == null) {
+                    call.reject("Android Neural Speech Engine could not be initialized on this device.");
+                    return;
+                }
+
+                synchronized (mediaLock) {
+                    releaseActiveMediaLocked();
+                }
+
+                synchronized (ttsLock) {
+                    tts.stop();
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                        tts.setAudioAttributes(
+                                new AudioAttributes.Builder()
+                                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                                        .build()
+                        );
+                    }
+
+                    Voice bestVoice = selectBestNeuralVoice(tts, personaId != null ? personaId : "drill");
+                    String chosenName = "SnapOut Neural Studio";
+                    if (bestVoice != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                        tts.setVoice(bestVoice);
+                        chosenName = bestVoice.getName();
+                    } else {
+                        tts.setLanguage(Locale.US);
+                    }
+
+                    float clampedRate = Math.max(0.75f, Math.min(1.30f, rate));
+                    float clampedPitch = Math.max(0.72f, Math.min(1.22f, pitch));
+                    tts.setSpeechRate(clampedRate);
+                    tts.setPitch(clampedPitch);
+
+                    requestDuckAudioFocus();
+
+                    String utteranceId = "snapout_eng_" + System.currentTimeMillis();
+                    tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                        @Override
+                        public void onStart(String id) {
+                            // Speaking started
+                        }
+
+                        @Override
+                        public void onDone(String id) {
+                            abandonDuckAudioFocus();
+                        }
+
+                        @Override
+                        public void onError(String id) {
+                            abandonDuckAudioFocus();
+                        }
+                    });
+
+                    Bundle params = new Bundle();
+                    params.putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, AudioManager.STREAM_MUSIC);
+                    params.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1.0f);
+
+                    int speakCode = tts.speak(
+                            text.trim(),
+                            TextToSpeech.QUEUE_FLUSH,
+                            params,
+                            utteranceId
+                    );
+                    if (speakCode != TextToSpeech.SUCCESS) {
+                        abandonDuckAudioFocus();
+                        call.reject("Android Neural Speech Engine could not start playback.");
+                        return;
+                    }
+
+                    int wordCount = text.trim().split("\\s+").length;
+                    int estDurationMs = Math.max(2200, Math.round((wordCount / 2.6f) * 1000f / clampedRate) + 600);
+
+                    JSObject ret = new JSObject();
+                    ret.put("spoken", true);
+                    ret.put("voiceName", chosenName);
+                    ret.put("estimatedDurationMs", estDurationMs);
+                    call.resolve(ret);
+                }
+            } catch (Exception e) {
+                abandonDuckAudioFocus();
+                call.reject("SnapOut Neural Voice Engine error: " + e.getMessage());
+            }
+        });
+    }
+
+    private TextToSpeech ensureNeuralTtsReady() {
+        synchronized (ttsLock) {
+            if (neuralTts != null && neuralTtsReady) {
+                return neuralTts;
+            }
+        }
+
+        // Prefer Google Speech Services neural engine first, then default Android TTS engine
+        TextToSpeech engine = initTtsInstance("com.google.android.tts");
+        if (engine == null) {
+            engine = initTtsInstance(null);
+        }
+        if (engine != null) {
+            synchronized (ttsLock) {
+                neuralTts = engine;
+                neuralTtsReady = true;
+            }
+        }
+        return engine;
+    }
+
+    private TextToSpeech initTtsInstance(String preferredEnginePkg) {
+        final CountDownLatch latch = new CountDownLatch(1);
+        final boolean[] ok = new boolean[]{false};
+        final TextToSpeech[] holder = new TextToSpeech[1];
+
+        try {
+            TextToSpeech.OnInitListener listener = status -> {
+                ok[0] = (status == TextToSpeech.SUCCESS);
+                latch.countDown();
+            };
+            if (preferredEnginePkg != null) {
+                holder[0] = new TextToSpeech(getContext().getApplicationContext(), listener, preferredEnginePkg);
+            } else {
+                holder[0] = new TextToSpeech(getContext().getApplicationContext(), listener);
+            }
+            latch.await(4, TimeUnit.SECONDS);
+            if (ok[0] && holder[0] != null) {
+                return holder[0];
+            }
+            if (holder[0] != null) {
+                holder[0].shutdown();
+            }
+        } catch (Exception ignored) {
+            if (holder[0] != null) {
+                try {
+                    holder[0].shutdown();
+                } catch (Exception ignored2) {
+                    // Ignore shutdown error
+                }
+            }
+        }
+        return null;
+    }
+
+    private Voice selectBestNeuralVoice(TextToSpeech tts, String personaId) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP) {
+            return null;
+        }
+        Set<Voice> voices;
+        try {
+            voices = tts.getVoices();
+        } catch (Exception e) {
+            return null;
+        }
+        if (voices == null || voices.isEmpty()) {
+            return null;
+        }
+
+        // Preferred Google Neural studio voice fingerprints per persona
+        String[] preferredHints;
+        switch (personaId) {
+            case "mom":
+                preferredHints = new String[]{"en-us-x-tpc", "en-us-x-sfg", "en-us-x-iob", "en-gb-x-gba", "female"};
+                break;
+            case "bestie":
+                preferredHints = new String[]{"en-us-x-iom", "en-us-x-tpf", "en-us-x-iog", "en-au-x-aub", "en-us-x-sfg"};
+                break;
+            case "stoic":
+                preferredHints = new String[]{"en-gb-x-rjs", "en-gb-x-gbd", "en-us-x-tpd", "en-au-x-aud", "male"};
+                break;
+            case "drill":
+            default:
+                preferredHints = new String[]{"en-us-x-tpd", "en-us-x-iol", "en-gb-x-gbd", "en-us-x-iom", "male"};
+                break;
+        }
+
+        Voice best = null;
+        int bestScore = Integer.MIN_VALUE;
+
+        for (Voice v : voices) {
+            if (v == null || v.getLocale() == null) continue;
+            if (!"en".equalsIgnoreCase(v.getLocale().getLanguage())) continue;
+
+            String name = v.getName() != null ? v.getName().toLowerCase(Locale.US) : "";
+            int score = 0;
+
+            int q = v.getQuality();
+            if (q >= Voice.QUALITY_VERY_HIGH) {
+                score += 140;
+            } else if (q >= Voice.QUALITY_HIGH) {
+                score += 95;
+            } else if (q >= Voice.QUALITY_NORMAL) {
+                score += 30;
+            } else {
+                score -= 100;
+            }
+
+            if (name.contains("network") || name.contains("neural") || name.contains("wavenet") || name.contains("studio")) {
+                score += 65;
+            } else if (name.contains("local") && q >= Voice.QUALITY_HIGH) {
+                score += 45;
+            }
+
+            if ("US".equalsIgnoreCase(v.getLocale().getCountry()) || "GB".equalsIgnoreCase(v.getLocale().getCountry())) {
+                score += 20;
+            }
+
+            for (int i = 0; i < preferredHints.length; i++) {
+                if (name.contains(preferredHints[i])) {
+                    score += (85 - i * 12);
+                    break;
+                }
+            }
+
+            if (v.getLatency() <= Voice.LATENCY_NORMAL) {
+                score += 10;
+            }
+
+            if (score > bestScore) {
+                bestScore = score;
+                best = v;
+            }
+        }
+        return best;
+    }
+
+    private void requestDuckAudioFocus() {
+        try {
+            AudioManager am = (AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
+            if (am == null) return;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                AudioFocusRequest req = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+                        .setAudioAttributes(
+                                new AudioAttributes.Builder()
+                                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                                        .build()
+                        )
+                        .build();
+                activeFocusRequest = req;
+                am.requestAudioFocus(req);
+            } else {
+                //noinspection deprecation
+                am.requestAudioFocus(null, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK);
+            }
+        } catch (Exception ignored) {
+            // Ignore audio focus failures
+        }
+    }
+
+    private void abandonDuckAudioFocus() {
+        try {
+            AudioManager am = (AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
+            if (am == null) return;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && activeFocusRequest != null) {
+                am.abandonAudioFocusRequest(activeFocusRequest);
+                activeFocusRequest = null;
+            }
+        } catch (Exception ignored) {
+            // Ignore cleanup errors
+        }
     }
 
     private void releaseActiveMediaLocked() {

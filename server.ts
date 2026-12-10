@@ -598,14 +598,14 @@ app.post('/api/tts', async (req, res) => {
         return;
       }
 
-      const sendFishRequest = (useModelHeader: boolean) => {
+      const sendFishRequest = (headerModel: string | null) => {
         const headers: Record<string, string> = {
           'Content-Type': 'application/json',
           Accept: 'audio/mpeg',
           Authorization: `Bearer ${apiKey}`,
         };
-        if (useModelHeader && modelId) {
-          headers.model = modelId;
+        if (headerModel) {
+          headers.model = headerModel;
         }
         return fetch('https://api.fish.audio/v1/tts', {
           method: 'POST',
@@ -619,14 +619,15 @@ app.post('/api/tts', async (req, res) => {
         });
       };
 
-      let upstream = await sendFishRequest(Boolean(modelId));
+      const requestedModel = modelId || 's2.1-pro-free';
+      let upstream = await sendFishRequest(requestedModel);
       if (
         !upstream.ok &&
-        modelId &&
-        (upstream.status === 400 || upstream.status === 404 || upstream.status === 422)
+        requestedModel !== 's2.1-pro-free' &&
+        (upstream.status === 402 || upstream.status === 400 || upstream.status === 404 || upstream.status === 422)
       ) {
-        // Retry with Fish Audio default model if user's account uses a different tier model
-        upstream = await sendFishRequest(false);
+        // Automatically switch to Fish Audio's free tier model when paid API credits aren't topped up
+        upstream = await sendFishRequest('s2.1-pro-free');
       }
 
       if (!upstream.ok) {

@@ -1,4 +1,4 @@
-import type { AndroidStackPermissions } from '../types';
+import type { AndroidStackPermissions, GuardianState } from '../types';
 
 export type PermissionKey = keyof AndroidStackPermissions;
 
@@ -112,6 +112,25 @@ interface CapacitorSnapOutPlugin {
     mimeType: string;
   }) => Promise<{ played: boolean; durationMs?: number }>;
   stopNativeAudio?: () => Promise<{ stopped: boolean }>;
+  speakEngineVoice?: (opts: {
+    text: string;
+    personaId: string;
+    rate?: number;
+    pitch?: number;
+  }) => Promise<{ spoken: boolean; voiceName?: string; estimatedDurationMs?: number }>;
+  syncGuardianConfig?: (opts: { configJson: string }) => Promise<{ synced?: boolean }>;
+  armQuickNativeTestLock?: (opts: {
+    packageName: string;
+    delaySeconds: number;
+  }) => Promise<{ armed?: boolean; packageName?: string; delaySeconds?: number }>;
+  showNativeLockOverlay?: (opts: {
+    appName: string;
+    packageName: string;
+    sessionSeconds: number;
+    totalDailySeconds: number;
+    visibleScreenText?: string;
+  }) => Promise<{ shown?: boolean }>;
+  dismissNativeLockOverlay?: () => Promise<{ dismissed?: boolean }>;
 }
 
 interface CapacitorGlobal {
@@ -446,3 +465,104 @@ export async function stopNativeAudio(): Promise<void> {
     // Ignore native stop errors
   }
 }
+
+export async function speakNativeEngineVoice(opts: {
+  text: string;
+  personaId: string;
+  rate?: number;
+  pitch?: number;
+}): Promise<{ spoken: boolean; voiceName?: string; estimatedDurationMs?: number } | null> {
+  const plugin = getNativePlugin();
+  if (!plugin?.speakEngineVoice) return null;
+  return plugin.speakEngineVoice(opts);
+}
+
+/**
+ * Pure serializer producing the exact JSON payload consumed by
+ * SnapOutAccessibilityService and SnapOutLockOverlayController on Android.
+ */
+export function serializeNativeGuardianConfig(state: GuardianState): string {
+  return JSON.stringify({
+    shieldArmed: state.shieldArmed,
+    dailyBudgetMinutes: state.dailyBudgetMinutes,
+    personaId: state.personaId,
+    intensity: state.intensity,
+    challengeMode: state.challengeMode,
+    autoSpeakVoice: state.autoSpeakVoice,
+    fallbackToEngineVoice: state.fallbackToEngineVoice,
+    aiConfig: {
+      provider: state.aiConfig.provider,
+      model: state.aiConfig.model,
+      apiKey: state.aiConfig.apiKey,
+    },
+    ttsConfig: {
+      provider: state.ttsConfig.provider,
+      apiKey: state.ttsConfig.apiKey,
+      voiceId: state.ttsConfig.voiceId,
+      modelId: state.ttsConfig.modelId,
+    },
+    apps: state.apps.map((app) => ({
+      id: app.id,
+      name: app.name,
+      packageName: app.packageName,
+      enabled: app.enabled,
+      limitMinutes: Math.max(1, Math.round(app.limitMinutes)),
+    })),
+  });
+}
+
+export async function syncNativeGuardianConfig(configJson: string): Promise<boolean> {
+  const plugin = getNativePlugin();
+  if (!plugin?.syncGuardianConfig) return false;
+  try {
+    const res = await plugin.syncGuardianConfig({ configJson });
+    return Boolean(res?.synced);
+  } catch {
+    return false;
+  }
+}
+
+export async function armQuickNativeTestLock(
+  packageName: string,
+  delaySeconds = 5
+): Promise<boolean> {
+  const plugin = getNativePlugin();
+  if (!plugin?.armQuickNativeTestLock) return false;
+  try {
+    const res = await plugin.armQuickNativeTestLock({
+      packageName,
+      delaySeconds,
+    });
+    return Boolean(res?.armed);
+  } catch {
+    return false;
+  }
+}
+
+export async function showNativeLockOverlay(opts: {
+  appName: string;
+  packageName: string;
+  sessionSeconds: number;
+  totalDailySeconds: number;
+  visibleScreenText?: string;
+}): Promise<boolean> {
+  const plugin = getNativePlugin();
+  if (!plugin?.showNativeLockOverlay) return false;
+  try {
+    const res = await plugin.showNativeLockOverlay(opts);
+    return Boolean(res?.shown);
+  } catch {
+    return false;
+  }
+}
+
+export async function dismissNativeLockOverlay(): Promise<void> {
+  const plugin = getNativePlugin();
+  if (!plugin?.dismissNativeLockOverlay) return;
+  try {
+    await plugin.dismissNativeLockOverlay();
+  } catch {
+    // Ignore native dismiss error
+  }
+}
+

@@ -125,6 +125,7 @@ test('recordInterventionOutcome appends roast log and updates app metrics', () =
     intensity: 'savage',
     challengeMode: 'math',
     autoSpeakVoice: true,
+    fallbackToEngineVoice: true,
     streakDays: 6,
     totalMinutesSaved: 120,
     permissions: {

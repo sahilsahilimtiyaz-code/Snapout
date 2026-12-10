@@ -138,7 +138,7 @@ test('switchAiProvider and switchTtsProvider isolate keys and voice IDs per prov
   );
   assert.equal(afterEleven.apiKey, '');
   assert.equal(afterEleven.voiceId, '');
-  assert.equal(afterEleven.modelId, 's1');
+  assert.equal(afterEleven.modelId, 's2.1-pro-free');
 
   const backToEleven = switchTtsProvider(
     { ...afterEleven, apiKey: 'fish-key', voiceId: 'fish_ref_1234' },

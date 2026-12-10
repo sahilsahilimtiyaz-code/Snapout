@@ -30,6 +30,7 @@ export interface TtsProviderCatalogEntry {
   keyPlaceholder: string;
   endpointDisplay: string;
   summary: string;
+  suggestedModels?: string[];
   sampleVoicePresets?: { label: string; id: string }[];
 }
 
@@ -87,6 +88,18 @@ export const AI_PROVIDER_CATALOG: AiProviderCatalogEntry[] = [
 
 export const TTS_PROVIDER_CATALOG: TtsProviderCatalogEntry[] = [
   {
+    id: 'snapout-engine',
+    label: 'SnapOut Pro Engine',
+    vendor: 'SnapOut Neural Voice',
+    requiresKey: false,
+    requiresVoiceId: false,
+    defaultModelId: 'neural-studio-v1',
+    voiceIdPlaceholder: 'Auto-tuned studio neural voice per persona',
+    keyPlaceholder: '100% Free — No API key or billing needed',
+    endpointDisplay: 'On-device Neural + Built-in Studio',
+    summary: 'Free pro-grade neural voice engine tuned per persona—zero API keys or paid credits.',
+  },
+  {
     id: 'gemini',
     label: 'Built-in Gemini Voice',
     vendor: 'Google Gemini TTS',
@@ -96,7 +109,20 @@ export const TTS_PROVIDER_CATALOG: TtsProviderCatalogEntry[] = [
     voiceIdPlaceholder: 'Uses persona voice (Fenrir, Kore, Puck, Charon)',
     keyPlaceholder: 'Built-in voice stack active',
     endpointDisplay: 'Built-in Gemini TTS',
-    summary: 'Zero-config expressive persona voices synthesized automatically.',
+    summary: 'Expressive Gemini studio persona voices via hosted server.',
+  },
+  {
+    id: 'fish-audio',
+    label: 'Fish Audio',
+    vendor: 'Fish Speech API',
+    requiresKey: true,
+    requiresVoiceId: true,
+    defaultModelId: 's2.1-pro-free',
+    suggestedModels: ['s2.1-pro-free', 's3-pro-free', 's1', 's3-pro'],
+    voiceIdPlaceholder: 'Reference Voice / Model ID (e.g. 7f92f8afb8ec...)',
+    keyPlaceholder: 'Fish Audio Bearer API Key',
+    endpointDisplay: 'api.fish.audio/v1/tts',
+    summary: 'Custom cloned character voices—defaults to free s2.1-pro-free model.',
   },
   {
     id: 'elevenlabs',
@@ -105,27 +131,16 @@ export const TTS_PROVIDER_CATALOG: TtsProviderCatalogEntry[] = [
     requiresKey: true,
     requiresVoiceId: true,
     defaultModelId: 'eleven_turbo_v2_5',
+    suggestedModels: ['eleven_turbo_v2_5', 'eleven_flash_v2_5', 'eleven_multilingual_v2'],
     voiceIdPlaceholder: 'e.g. pNInz6obpgDQGcFmaJgB',
     keyPlaceholder: 'sk_... or xi-api-key',
     endpointDisplay: 'api.elevenlabs.io/v1/text-to-speech/:voiceId',
-    summary: 'Ultra-realistic cloned or studio voices using your API key and Voice ID.',
+    summary: 'Studio cloned voices using your ElevenLabs API key and Voice ID.',
     sampleVoicePresets: [
       { label: 'Adam (Deep Narration)', id: 'pNInz6obpgDQGcFmaJgB' },
       { label: 'Rachel (Sharp & Clear)', id: '21m00Tcm4TlvDq8ikWAM' },
       { label: 'Antoni (Punchy Host)', id: 'ErXwobaYiN019PkySvjV' },
     ],
-  },
-  {
-    id: 'fish-audio',
-    label: 'Fish Audio',
-    vendor: 'Fish Speech API',
-    requiresKey: true,
-    requiresVoiceId: true,
-    defaultModelId: 's1',
-    voiceIdPlaceholder: 'Reference Voice / Model ID (e.g. 7f92f8afb8ec...)',
-    keyPlaceholder: 'Fish Audio Bearer API Key',
-    endpointDisplay: 'api.fish.audio/v1/tts',
-    summary: 'Custom community & cloned character voices via Fish Audio reference IDs.',
   },
 ];
 

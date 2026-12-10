@@ -96,6 +96,7 @@ jobs:
           cp android-native/MainActivity.java android/app/src/main/java/com/snapout/guardian/MainActivity.java
           cp android-native/SnapOutGuardianPlugin.java android/app/src/main/java/com/snapout/guardian/SnapOutGuardianPlugin.java
           cp android-native/SnapOutAccessibilityService.java android/app/src/main/java/com/snapout/guardian/SnapOutAccessibilityService.java
+          cp android-native/SnapOutLockOverlayController.java android/app/src/main/java/com/snapout/guardian/SnapOutLockOverlayController.java
           cp android-native/snapout_accessibility_service.xml android/app/src/main/res/xml/snapout_accessibility_service.xml
 
           # Install SnapOut Fire Logo as Android Adaptive Icon (API 26+) + legacy mipmap PNGs

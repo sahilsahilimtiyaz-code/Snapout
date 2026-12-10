@@ -38,13 +38,19 @@ import {
 } from '../utils/providerConfig';
 import { fetchRoastVoice, testAiProviderConnection } from '../utils/api';
 import { createRoastAudioController } from '../utils/audioPlayer';
-import { readClipboardText } from '../utils/nativeBridge';
+import {
+  getPersonaProsody,
+  speakWithNativeOrBrowserEngine,
+  stopSnapOutEngineVoice,
+} from '../utils/engineVoice';
+import { hasNativeHttpBridge, readClipboardText } from '../utils/nativeBridge';
 
 interface SettingsViewProps {
   state: GuardianState;
   viewportMetrics: AdaptiveViewportMetrics;
   onUpdateAiConfig: (next: AiProviderSettings) => void;
   onUpdateTtsConfig: (next: TtsProviderSettings) => void;
+  onToggleFallbackEngineVoice: () => void;
   onUpdateScreenAwareness: (next: ScreenAwarenessSettings) => void;
   onUpdateBackendUrl: (url: string) => void;
   onUpdateDisplayFitMode: (mode: DisplayFitMode) => void;
@@ -58,6 +64,7 @@ export function SettingsView({
   viewportMetrics,
   onUpdateAiConfig,
   onUpdateTtsConfig,
+  onToggleFallbackEngineVoice,
   onUpdateScreenAwareness,
   onUpdateBackendUrl,
   onUpdateDisplayFitMode,
@@ -98,6 +105,7 @@ export function SettingsView({
 
   const stopAudio = useCallback(() => {
     audioControllerRef.current.stop();
+    stopSnapOutEngineVoice();
     setIsSpeaking(false);
   }, []);
 
@@ -246,11 +254,45 @@ export function SettingsView({
     }
   };
 
+  const speakWithEngineDirect = async (sampleText: string, prefixNotice?: string) => {
+    try {
+      const res = await speakWithNativeOrBrowserEngine({
+        text: sampleText,
+        personaId: state.personaId,
+        callbacks: {
+          onStart: () => setIsSpeaking(true),
+          onEnd: () => setIsSpeaking(false),
+          onError: (msg) => {
+            setIsSpeaking(false);
+            setTtsTestError(msg);
+          },
+        },
+      });
+      setTtsTestSuccess(
+        prefixNotice
+          ? `${prefixNotice} Speaking via SnapOut Pro Engine (${res.voiceName}).`
+          : `SnapOut Pro Engine active (${res.voiceName}).`
+      );
+    } catch (err) {
+      setTtsTestError(
+        err instanceof Error ? err.message : 'Unable to start SnapOut Pro Engine voice.'
+      );
+    }
+  };
+
   const handleTestTts = async () => {
     stopAudio();
     setTtsTestSuccess(null);
     setTtsTestError(null);
     setTestAudio(null);
+
+    const sampleLine =
+      'Put the phone down. Ten minutes on Reels is enough—SnapOut voice lock is live.';
+
+    if (state.ttsConfig.provider === 'snapout-engine' && hasNativeHttpBridge()) {
+      await speakWithEngineDirect(sampleLine);
+      return;
+    }
 
     const validation = validateTtsProviderConfig(state.ttsConfig);
     if (!validation.valid) {
@@ -261,20 +303,33 @@ export function SettingsView({
     setTtsTestLoading(true);
     try {
       const res = await fetchRoastVoice({
-        text: 'Put the phone down. Ten minutes on Reels is enough—SnapOut voice lock is live.',
+        text: sampleLine,
         personaId: state.personaId,
         ttsConfig: state.ttsConfig,
         backendUrl: state.backendUrl,
       });
       setTestAudio({ base64: res.audioBase64, mimeType: res.mimeType });
+      const prosodyLabel = getPersonaProsody(state.personaId).studioLabel;
       setTtsTestSuccess(
-        `Connected to ${selectedTtsEntry.label} (${res.voiceName}).`
+        state.ttsConfig.provider === 'snapout-engine'
+          ? `SnapOut Pro Engine ready (${prosodyLabel}).`
+          : `Connected to ${selectedTtsEntry.label} (${res.voiceName}).`
       );
       playTestAudio(res.audioBase64, res.mimeType);
     } catch (err) {
-      setTtsTestError(
-        err instanceof Error ? err.message : 'Unable to test custom voice.'
-      );
+      const errMsg =
+        err instanceof Error ? err.message : 'Unable to test custom voice.';
+      if (state.ttsConfig.provider === 'snapout-engine') {
+        await speakWithEngineDirect(sampleLine);
+      } else if (state.fallbackToEngineVoice) {
+        setTtsTestError(errMsg);
+        await speakWithEngineDirect(
+          sampleLine,
+          `${selectedTtsEntry.label} unavailable — fallback triggered.`
+        );
+      } else {
+        setTtsTestError(errMsg);
+      }
     } finally {
       setTtsTestLoading(false);
     }
@@ -539,7 +594,7 @@ export function SettingsView({
                     Custom Voice TTS Provider
                   </h2>
                   <p className="text-xs text-[#9BA1AE] mt-0.5">
-                    Use Built-in Gemini Voice, ElevenLabs, or Fish Audio with your own Voice ID.
+                    Use SnapOut Pro Engine (Free), Gemini Voice, Fish Audio (free s2.1-pro-free), or ElevenLabs.
                   </p>
                 </div>
               </div>
@@ -548,7 +603,7 @@ export function SettingsView({
               </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {TTS_PROVIDER_CATALOG.map((item) => {
                 const active = state.ttsConfig.provider === item.id;
                 return (
@@ -724,6 +779,32 @@ export function SettingsView({
                   </div>
                 </div>
 
+                {selectedTtsEntry.suggestedModels && (
+                  <div className="space-y-1.5">
+                    <p className="text-[11px] text-[#8E95A4]">
+                      {state.ttsConfig.provider === 'fish-audio'
+                        ? 'Quick Fish Audio models (s2.1-pro-free & s3-pro-free require zero paid credits)'
+                        : 'Recommended voice models'}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {selectedTtsEntry.suggestedModels.map((modelOpt) => (
+                        <button
+                          key={modelOpt}
+                          type="button"
+                          onClick={() => handleUpdateTtsModelId(modelOpt)}
+                          className={`min-h-[34px] px-3 py-1 rounded-lg font-mono text-xs transition-colors ${
+                            state.ttsConfig.modelId === modelOpt
+                              ? 'bg-white text-[#0A0B0E] font-semibold'
+                              : 'bg-[#181B23] text-[#CBD0DB] hover:text-white border border-white/[0.08]'
+                          }`}
+                        >
+                          {modelOpt}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 {selectedTtsEntry.sampleVoicePresets && (
                   <div className="space-y-1.5">
                     <p className="text-[11px] text-[#8E95A4]">
@@ -749,6 +830,35 @@ export function SettingsView({
                 )}
               </div>
             )}
+
+            {/* Auto-Fallback to SnapOut Pro Engine Voice */}
+            <div className="flex items-center justify-between gap-4 pt-3 border-t border-white/[0.08]">
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-white">
+                  Auto-Fallback to SnapOut Pro Engine
+                </p>
+                <p className="text-xs text-[#8E95A4] mt-0.5 leading-snug">
+                  If Fish Audio or ElevenLabs hits a credit limit or fails, automatically roast using SnapOut’s free neural voice engine.
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={state.fallbackToEngineVoice}
+                aria-label="Toggle auto-fallback to SnapOut Pro Engine voice"
+                onClick={onToggleFallbackEngineVoice}
+                className={`w-12 h-7 rounded-full p-1 transition-colors shrink-0 flex items-center ${
+                  state.fallbackToEngineVoice ? 'bg-[#FF4D1C]' : 'bg-[#252936]'
+                }`}
+              >
+                <motion.span
+                  initial={false}
+                  animate={{ x: state.fallbackToEngineVoice ? 20 : 0 }}
+                  transition={SPRING_THUMB}
+                  className="block w-5 h-5 rounded-full bg-white shadow-sm"
+                />
+              </button>
+            </div>
 
             <div className="flex flex-wrap items-center gap-3">
               <motion.button

@@ -29,6 +29,8 @@ import {
   requestAllRuntimePermissions,
   requestRealPermission,
   saveNativeProviderSecrets,
+  serializeNativeGuardianConfig,
+  syncNativeGuardianConfig,
 } from './utils/nativeBridge';
 import { useAdaptiveViewport } from './hooks/useAdaptiveViewport';
 import {
@@ -82,11 +84,12 @@ export default function App() {
     };
   }, []);
 
-  // Debounced persistence (avoids keystroke lag) + immediate flush on app background/close
+  // Debounced persistence + native Android AccessibilityService guardian rule sync
   useEffect(() => {
     const timer = window.setTimeout(() => {
       saveGuardianState(state);
       void saveNativeProviderSecrets(serializeSecretsPayload(state));
+      void syncNativeGuardianConfig(serializeNativeGuardianConfig(state));
     }, 180);
     return () => window.clearTimeout(timer);
   }, [state]);
@@ -96,6 +99,7 @@ export default function App() {
       const current = latestStateRef.current;
       saveGuardianState(current);
       void saveNativeProviderSecrets(serializeSecretsPayload(current));
+      void syncNativeGuardianConfig(serializeNativeGuardianConfig(current));
     };
     const handleVisibility = () => {
       if (document.visibilityState === 'hidden') {
@@ -400,6 +404,31 @@ export default function App() {
                       autoSpeakVoice: !prev.autoSpeakVoice,
                     }))
                   }
+                  onToggleUseEngineVoice={() =>
+                    setState((prev) => ({
+                      ...prev,
+                      ttsConfig:
+                        prev.ttsConfig.provider === 'snapout-engine'
+                          ? {
+                              ...prev.ttsConfig,
+                              provider: 'gemini',
+                              modelId:
+                                prev.ttsConfig.modelIdsByProvider?.gemini ||
+                                'gemini-3.8-flash-lite-tts',
+                            }
+                          : {
+                              ...prev.ttsConfig,
+                              provider: 'snapout-engine',
+                              modelId: 'neural-studio-v1',
+                            },
+                    }))
+                  }
+                  onToggleFallbackEngineVoice={() =>
+                    setState((prev) => ({
+                      ...prev,
+                      fallbackToEngineVoice: !prev.fallbackToEngineVoice,
+                    }))
+                  }
                 />
               )}
 
@@ -416,6 +445,12 @@ export default function App() {
                   viewportMetrics={viewportMetrics}
                   onUpdateAiConfig={handleUpdateAiConfig}
                   onUpdateTtsConfig={handleUpdateTtsConfig}
+                  onToggleFallbackEngineVoice={() =>
+                    setState((prev) => ({
+                      ...prev,
+                      fallbackToEngineVoice: !prev.fallbackToEngineVoice,
+                    }))
+                  }
                   onUpdateScreenAwareness={handleUpdateScreenAwareness}
                   onUpdateBackendUrl={handleUpdateBackendUrl}
                   onUpdateDisplayFitMode={handleUpdateDisplayFitMode}

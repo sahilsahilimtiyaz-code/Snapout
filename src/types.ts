@@ -10,7 +10,7 @@ export type ResolvedChallengeType = 'math' | 'phrase' | 'memory';
 
 export type AiProviderId = 'google' | 'openrouter' | 'grok' | 'opencode-zen';
 
-export type TtsProviderId = 'gemini' | 'elevenlabs' | 'fish-audio';
+export type TtsProviderId = 'snapout-engine' | 'gemini' | 'elevenlabs' | 'fish-audio';
 
 export interface AiProviderSettings {
   provider: AiProviderId;
@@ -136,6 +136,7 @@ export interface GuardianState {
   intensity: RoastIntensity;
   challengeMode: ChallengeMode;
   autoSpeakVoice: boolean;
+  fallbackToEngineVoice: boolean;
   streakDays: number;
   totalMinutesSaved: number;
   permissions: AndroidStackPermissions;

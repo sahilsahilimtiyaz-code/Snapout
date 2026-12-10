@@ -304,14 +304,14 @@ async function callNativeTtsDirect(params: {
       throw new Error('Enter both your Fish Audio API key and Voice / Reference ID in Settings.');
     }
 
-    const sendFish = async (withModelHeader: boolean) => {
+    const sendFish = async (headerModel: string | null) => {
       const headers: Record<string, string> = {
         'Content-Type': 'application/json',
         Accept: 'audio/mpeg',
         Authorization: `Bearer ${apiKey}`,
       };
-      if (withModelHeader && modelId) {
-        headers.model = modelId;
+      if (headerModel) {
+        headers.model = headerModel;
       }
       return nativeHttpFetch({
         url: 'https://api.fish.audio/v1/tts',
@@ -327,15 +327,17 @@ async function callNativeTtsDirect(params: {
       });
     };
 
-    let nativeRes = await sendFish(Boolean(modelId));
+    const requestedModel = modelId || 's2.1-pro-free';
+    let nativeRes = await sendFish(requestedModel);
+
+    // If Fish Audio returns 402 (no paid API credit) or unknown model, automatically retry with their free s2.1-pro-free model!
     if (
       nativeRes &&
       !nativeRes.ok &&
-      modelId &&
-      (nativeRes.status === 400 || nativeRes.status === 404 || nativeRes.status === 422)
+      requestedModel !== 's2.1-pro-free' &&
+      (nativeRes.status === 402 || nativeRes.status === 400 || nativeRes.status === 404 || nativeRes.status === 422)
     ) {
-      // Retry letting Fish Audio pick its account default model
-      nativeRes = await sendFish(false);
+      nativeRes = await sendFish('s2.1-pro-free');
     }
 
     if (!nativeRes) throw new Error('Native Android network bridge unavailable.');
@@ -346,7 +348,7 @@ async function callNativeTtsDirect(params: {
     }
     const ct = (nativeRes.contentType || 'audio/mpeg').toLowerCase();
     if (!nativeRes.bodyBase64 || nativeRes.byteLength < 100 || ct.includes('json') || ct.includes('html')) {
-      throw new Error('Fish Audio did not return valid audio bytes. Verify your Reference Voice ID and account balance.');
+      throw new Error('Fish Audio did not return valid audio bytes. Verify your Reference Voice ID.');
     }
     return {
       audioBase64: nativeRes.bodyBase64,
@@ -357,7 +359,7 @@ async function callNativeTtsDirect(params: {
   }
 
   throw new Error(
-    'Built-in Gemini Voice requires a Hosted API Server URL in Settings, or switch to Fish Audio / ElevenLabs with your own API key to run directly on Android.'
+    'Built-in Gemini Voice requires a Hosted API Server URL in Settings, or switch to SnapOut Pro Engine (Free) / Fish Audio s2.1-pro-free.'
   );
 }
 
@@ -439,6 +441,7 @@ export async function fetchRoastVoice(payload: {
   // On standalone Android APK, call Fish Audio / ElevenLabs directly via native Android HTTPS
   if (
     hasNativeHttpBridge() &&
+    payload.ttsConfig.provider !== 'snapout-engine' &&
     (!hasExplicitServer || payload.ttsConfig.provider !== 'gemini')
   ) {
     return callNativeTtsDirect({
@@ -447,10 +450,16 @@ export async function fetchRoastVoice(payload: {
     });
   }
 
+  // On web, SnapOut Pro Engine uses our built-in studio neural TTS server (free, zero user key!)
+  const serverTtsConfig =
+    payload.ttsConfig.provider === 'snapout-engine'
+      ? { ...payload.ttsConfig, provider: 'gemini' as const }
+      : payload.ttsConfig;
+
   const res = await fetch(buildApiUrl('/api/tts', backendUrl), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(bodyPayload),
+    body: JSON.stringify({ ...bodyPayload, ttsConfig: serverTtsConfig }),
   });
   const data = await parseJsonApiResponse<Partial<TtsResponsePayload>>(res, 'Voice Synthesis');
   if (!data.audioBase64 || data.audioBase64.trim().length < 64) {
