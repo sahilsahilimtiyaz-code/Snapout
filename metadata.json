@@ -1,0 +1,6 @@
+{
+  "name": "SnapOut",
+  "description": "AI anti-doomscroll guardian for Android that monitors Reels and Shorts, interrupts with live spoken roasts using your screen time, and locks distracting apps until you solve a focus challenge.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

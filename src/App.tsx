@@ -1,0 +1,224 @@
+import { useCallback, useEffect, useState } from 'react';
+import { AnimatePresence, MotionConfig, motion } from 'motion/react';
+import type {
+  AiProviderSettings,
+  AndroidStackPermissions,
+  ChallengeMode,
+  GuardianState,
+  NavTab,
+  RoastIntensity,
+  RoastIntervention,
+  RoastPersonaId,
+  ScreenAwarenessSettings,
+  TtsProviderSettings,
+} from './types';
+import { loadGuardianState, saveGuardianState } from './utils/storage';
+import { recordInterventionOutcome } from './utils/guardianLogic';
+import {
+  DesktopTopBar,
+  MobileBottomNav,
+  MobileTopBar,
+} from './components/NavigationChrome';
+import { SplashScreen } from './components/SplashScreen';
+import { ShieldDashboard } from './components/ShieldDashboard';
+import { LiveSimulatorView } from './components/LiveSimulatorView';
+import { VoiceStudioView } from './components/VoiceStudioView';
+import { RoastLogView } from './components/RoastLogView';
+import { SettingsView } from './components/SettingsView';
+
+function shouldSkipSplash(): boolean {
+  if (typeof window === 'undefined') return true;
+  const params = new URLSearchParams(window.location.search);
+  return params.get('autostart') === '1';
+}
+
+export default function App() {
+  const [state, setState] = useState<GuardianState>(() => loadGuardianState());
+  const [activeTab, setActiveTab] = useState<NavTab>('shield');
+  const [simulatorAppId, setSimulatorAppId] = useState<string>('reels');
+  const [showSplash, setShowSplash] = useState<boolean>(() => !shouldSkipSplash());
+
+  useEffect(() => {
+    saveGuardianState(state);
+  }, [state]);
+
+  const handleSplashComplete = useCallback(() => {
+    setShowSplash(false);
+  }, []);
+
+  const handleToggleShield = () => {
+    setState((prev) => ({ ...prev, shieldArmed: !prev.shieldArmed }));
+  };
+
+  const handleArmShield = () => {
+    setState((prev) => ({ ...prev, shieldArmed: true }));
+  };
+
+  const handleTogglePermission = (key: keyof AndroidStackPermissions) => {
+    setState((prev) => ({
+      ...prev,
+      permissions: {
+        ...prev.permissions,
+        [key]: !prev.permissions[key],
+      },
+    }));
+  };
+
+  const handleToggleApp = (appId: string) => {
+    setState((prev) => ({
+      ...prev,
+      apps: prev.apps.map((app) =>
+        app.id === appId ? { ...app, enabled: !app.enabled } : app
+      ),
+    }));
+  };
+
+  const handleAdjustAppLimit = (appId: string, deltaMinutes: number) => {
+    setState((prev) => ({
+      ...prev,
+      apps: prev.apps.map((app) =>
+        app.id === appId
+          ? {
+              ...app,
+              limitMinutes: Math.min(30, Math.max(1, app.limitMinutes + deltaMinutes)),
+            }
+          : app
+      ),
+    }));
+  };
+
+  const handleLaunchSimulator = (appId?: string) => {
+    if (appId) {
+      setSimulatorAppId(appId);
+    }
+    setActiveTab('simulator');
+  };
+
+  const handleQuickTest = () => {
+    if (!state.shieldArmed) {
+      setState((prev) => ({ ...prev, shieldArmed: true }));
+    }
+    setActiveTab('simulator');
+  };
+
+  const handleRecordIntervention = (
+    intervention: Omit<RoastIntervention, 'id' | 'timestamp' | 'savedMinutes'>
+  ) => {
+    setState((prev) =>
+      recordInterventionOutcome(prev, intervention, new Date().toISOString())
+    );
+  };
+
+  const handleUpdateAiConfig = (aiConfig: AiProviderSettings) => {
+    setState((prev) => ({ ...prev, aiConfig }));
+  };
+
+  const handleUpdateTtsConfig = (ttsConfig: TtsProviderSettings) => {
+    setState((prev) => ({ ...prev, ttsConfig }));
+  };
+
+  const handleUpdateScreenAwareness = (screenAwareness: ScreenAwarenessSettings) => {
+    setState((prev) => ({ ...prev, screenAwareness }));
+  };
+
+  const handleUpdateBackendUrl = (backendUrl: string) => {
+    setState((prev) => ({ ...prev, backendUrl }));
+  };
+
+  return (
+    <MotionConfig reducedMotion="user">
+      <SplashScreen visible={showSplash} onComplete={handleSplashComplete} />
+
+      <div className="min-h-screen bg-[#0A0B0E] text-[#F4F5F7] flex flex-col">
+        <DesktopTopBar
+          activeTab={activeTab}
+          onSelectTab={setActiveTab}
+          shieldArmed={state.shieldArmed}
+          onQuickTest={handleQuickTest}
+        />
+
+        <MobileTopBar
+          activeTab={activeTab}
+          shieldArmed={state.shieldArmed}
+          onQuickTest={handleQuickTest}
+        />
+
+        <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-10 py-6 sm:py-8 pb-24 md:pb-12">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={activeTab}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+            >
+              {activeTab === 'shield' && (
+                <ShieldDashboard
+                  state={state}
+                  onToggleShield={handleToggleShield}
+                  onTogglePermission={handleTogglePermission}
+                  onToggleApp={handleToggleApp}
+                  onAdjustAppLimit={handleAdjustAppLimit}
+                  onLaunchSimulator={handleLaunchSimulator}
+                  onOpenVoiceStudio={() => setActiveTab('voice')}
+                />
+              )}
+
+              {activeTab === 'simulator' && (
+                <LiveSimulatorView
+                  state={state}
+                  initialAppId={simulatorAppId}
+                  onRecordIntervention={handleRecordIntervention}
+                  onArmShield={handleArmShield}
+                  onOpenSettings={() => setActiveTab('settings')}
+                  onExitToDashboard={() => setActiveTab('log')}
+                />
+              )}
+
+              {activeTab === 'voice' && (
+                <VoiceStudioView
+                  state={state}
+                  onSelectPersona={(personaId: RoastPersonaId) =>
+                    setState((prev) => ({ ...prev, personaId }))
+                  }
+                  onSelectIntensity={(intensity: RoastIntensity) =>
+                    setState((prev) => ({ ...prev, intensity }))
+                  }
+                  onSelectChallengeMode={(challengeMode: ChallengeMode) =>
+                    setState((prev) => ({ ...prev, challengeMode }))
+                  }
+                  onToggleAutoSpeak={() =>
+                    setState((prev) => ({
+                      ...prev,
+                      autoSpeakVoice: !prev.autoSpeakVoice,
+                    }))
+                  }
+                />
+              )}
+
+              {activeTab === 'log' && (
+                <RoastLogView
+                  state={state}
+                  onStartSimulator={() => setActiveTab('simulator')}
+                />
+              )}
+
+              {activeTab === 'settings' && (
+                <SettingsView
+                  state={state}
+                  onUpdateAiConfig={handleUpdateAiConfig}
+                  onUpdateTtsConfig={handleUpdateTtsConfig}
+                  onUpdateScreenAwareness={handleUpdateScreenAwareness}
+                  onUpdateBackendUrl={handleUpdateBackendUrl}
+                  onOpenLiveTest={() => setActiveTab('simulator')}
+                />
+              )}
+            </motion.div>
+          </AnimatePresence>
+        </main>
+
+        <MobileBottomNav activeTab={activeTab} onSelectTab={setActiveTab} />
+      </div>
+    </MotionConfig>
+  );
+}
