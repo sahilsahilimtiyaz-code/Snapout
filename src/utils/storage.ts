@@ -297,6 +297,17 @@ export function loadGuardianState(): GuardianState {
         ...INITIAL_GUARDIAN_STATE.screenAwareness,
         ...(parsed.screenAwareness ?? {}),
       },
+      autoDetect: {
+        ...INITIAL_GUARDIAN_STATE.autoDetect,
+        ...(parsed.autoDetect ?? {}),
+        whitelistedPackages: Array.isArray(parsed.autoDetect?.whitelistedPackages)
+          ? parsed.autoDetect.whitelistedPackages.filter((p): p is string => typeof p === 'string')
+          : [],
+      },
+      theme: {
+        ...INITIAL_GUARDIAN_STATE.theme,
+        ...(parsed.theme ?? {}),
+      },
       backendUrl: typeof parsed.backendUrl === 'string' ? parsed.backendUrl : '',
       displayFitMode:
         parsed.displayFitMode === 'compact' ||

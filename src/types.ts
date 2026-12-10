@@ -65,6 +65,55 @@ export interface MonitoredApp {
 
 export type DisplayFitMode = 'auto' | 'compact' | 'comfort';
 
+export type AutoTimerStrategy = 'smart' | '5m' | '10m' | 'custom';
+
+export type DetectedAppCategory =
+  | 'short-form'
+  | 'social'
+  | 'video'
+  | 'game'
+  | 'browser'
+  | 'general';
+
+export interface AutoDetectSettings {
+  enabled: boolean;
+  timerStrategy: AutoTimerStrategy;
+  shortFormMinutes: number;
+  generalAppMinutes: number;
+  whitelistedPackages: string[];
+}
+
+export interface DetectedAppRecord {
+  packageName: string;
+  appName: string;
+  category: DetectedAppCategory;
+  assignedLimitMinutes: number;
+  sessionSeconds: number;
+  todaySeconds: number;
+  lastSeenMs: number;
+}
+
+export type ThemePresetId =
+  | 'ember'
+  | 'github'
+  | 'violet'
+  | 'white'
+  | 'blue'
+  | 'pink'
+  | 'purple'
+  | 'green'
+  | 'skyblue'
+  | 'telegram'
+  | 'youtube'
+  | 'custom';
+
+export interface ThemeSettings {
+  preset: ThemePresetId;
+  customBase: 'dark' | 'light';
+  customAccent: string;
+  customCanvas: string;
+}
+
 export interface AndroidStackPermissions {
   accessibilityService: boolean;
   usageStatsAccess: boolean;
@@ -143,6 +192,8 @@ export interface GuardianState {
   aiConfig: AiProviderSettings;
   ttsConfig: TtsProviderSettings;
   screenAwareness: ScreenAwarenessSettings;
+  autoDetect: AutoDetectSettings;
+  theme: ThemeSettings;
   backendUrl: string;
   displayFitMode: DisplayFitMode;
   apps: MonitoredApp[];

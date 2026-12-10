@@ -28,9 +28,12 @@ import android.speech.tts.Voice;
 import android.text.TextUtils;
 import android.util.Base64;
 import android.util.DisplayMetrics;
+import android.graphics.Color;
+import android.view.Window;
 import androidx.core.app.ActivityCompat;
 import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.ContextCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -250,15 +253,27 @@ public class SnapOutGuardianPlugin extends Plugin {
         JSObject ret = new JSObject();
         ret.put("serviceConnected", SnapOutAccessibilityService.isServiceConnected);
         ret.put("packageName", SnapOutAccessibilityService.currentPackageName);
+        ret.put("activeAppName", SnapOutAccessibilityService.currentAppName);
+        ret.put("activeCategory", SnapOutAccessibilityService.currentCategory);
+        ret.put("activeLimitMinutes", SnapOutAccessibilityService.currentLimitMinutes);
         ret.put("activityClass", SnapOutAccessibilityService.currentActivityClass);
         ret.put("visibleText", SnapOutAccessibilityService.currentVisibleText);
         ret.put("lastEventTimestampMs", SnapOutAccessibilityService.lastEventTimestampMs);
 
-        long sessionSec = 0L;
-        if (SnapOutAccessibilityService.sessionStartMs > 0L) {
+        long sessionSec = SnapOutAccessibilityService.currentGuardedSessionSeconds;
+        if (sessionSec <= 0L && SnapOutAccessibilityService.sessionStartMs > 0L) {
             sessionSec = Math.max(0L, (System.currentTimeMillis() - SnapOutAccessibilityService.sessionStartMs) / 1000L);
         }
         ret.put("sessionSeconds", sessionSec);
+
+        long limitSec = Math.max(0L, SnapOutAccessibilityService.currentLimitMinutes * 60L);
+        ret.put("remainingSeconds", limitSec > 0L ? Math.max(0L, limitSec - sessionSec) : 0L);
+
+        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        ret.put(
+                "detectedAppsJson",
+                prefs.getString(SnapOutAccessibilityService.PREF_DETECTED_APPS_JSON, "[]")
+        );
 
         JSObject usageByPackage = new JSObject();
         if (hasUsageStatsPermission(context)) {
@@ -275,16 +290,10 @@ public class SnapOutGuardianPlugin extends Plugin {
                             System.currentTimeMillis()
                     );
                     if (stats != null) {
-                        String[] tracked = new String[]{
-                                "com.instagram.android",
-                                "com.google.android.youtube",
-                                "com.zhiliaoapp.musically",
-                                "com.twitter.android"
-                        };
-                        for (String pkg : tracked) {
-                            UsageStats us = stats.get(pkg);
-                            if (us != null) {
-                                usageByPackage.put(pkg, us.getTotalTimeInForeground() / 1000L);
+                        for (Map.Entry<String, UsageStats> entry : stats.entrySet()) {
+                            UsageStats us = entry.getValue();
+                            if (us != null && us.getTotalTimeInForeground() >= 30_000L) {
+                                usageByPackage.put(entry.getKey(), us.getTotalTimeInForeground() / 1000L);
                             }
                         }
                     }
@@ -295,6 +304,42 @@ public class SnapOutGuardianPlugin extends Plugin {
         }
         ret.put("todayUsageSecondsByPackage", usageByPackage);
         call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void setNativeThemeColors(PluginCall call) {
+        final String statusBarHex = call.getString("statusBarColor", "#0A0B0E");
+        final String navBarHex = call.getString("navBarColor", "#0A0B0E");
+        final boolean isLight = Boolean.TRUE.equals(call.getBoolean("isLight", false));
+        final Activity activity = getActivity();
+        if (activity == null) {
+            JSObject ret = new JSObject();
+            ret.put("applied", false);
+            call.resolve(ret);
+            return;
+        }
+        activity.runOnUiThread(() -> {
+            try {
+                Window window = activity.getWindow();
+                if (window != null) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                        window.setStatusBarColor(Color.parseColor(statusBarHex));
+                        window.setNavigationBarColor(Color.parseColor(navBarHex));
+                    }
+                    WindowInsetsControllerCompat controller = new WindowInsetsControllerCompat(
+                            window,
+                            window.getDecorView()
+                    );
+                    controller.setAppearanceLightStatusBars(isLight);
+                    controller.setAppearanceLightNavigationBars(isLight);
+                }
+            } catch (Exception ignored) {
+                // Ignore invalid color string
+            }
+            JSObject ret = new JSObject();
+            ret.put("applied", true);
+            call.resolve(ret);
+        });
     }
 
     @PluginMethod

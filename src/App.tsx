@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import type {
   AiProviderSettings,
+  AutoDetectSettings,
   ChallengeMode,
   DisplayFitMode,
   GuardianState,
@@ -10,6 +11,7 @@ import type {
   RoastIntervention,
   RoastPersonaId,
   ScreenAwarenessSettings,
+  ThemeSettings,
   TtsProviderSettings,
 } from './types';
 import {
@@ -19,9 +21,11 @@ import {
   serializeSecretsPayload,
 } from './utils/storage';
 import { recordInterventionOutcome } from './utils/guardianLogic';
+import { applyThemeToDocument } from './utils/themeEngine';
 import {
   detectPermissionEnvironment,
   loadNativeProviderSecrets,
+  type NativeLiveContext,
   type PermissionEnvironment,
   type PermissionKey,
   queryRealPermissions,
@@ -30,6 +34,7 @@ import {
   requestRealPermission,
   saveNativeProviderSecrets,
   serializeNativeGuardianConfig,
+  setNativeThemeColors,
   syncNativeGuardianConfig,
 } from './utils/nativeBridge';
 import { useAdaptiveViewport } from './hooks/useAdaptiveViewport';
@@ -57,6 +62,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<NavTab>('shield');
   const [simulatorAppId, setSimulatorAppId] = useState<string>('reels');
   const [showSplash, setShowSplash] = useState<boolean>(() => !shouldSkipSplash());
+  const [liveContext, setLiveContext] = useState<NativeLiveContext | null>(null);
 
   // Real OS / browser permission state
   const [permissionEnv, setPermissionEnv] = useState<PermissionEnvironment>(() =>
@@ -72,6 +78,17 @@ export default function App() {
   // Adaptive mobile screen sizing hook (stable across keyboard open/close)
   const viewportMetrics = useAdaptiveViewport(state.displayFitMode);
 
+  // Apply Theme Studio CSS variables & Android system bar colors live
+  useEffect(() => {
+    const tokens = applyThemeToDocument(state.theme);
+    void setNativeThemeColors(tokens);
+  }, [state.theme]);
+
+  // Always land cleanly at the top when switching tabs
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [activeTab]);
+
   // Hydrate Android OS-private SharedPreferences backup once on mount
   useEffect(() => {
     let active = true;
@@ -84,7 +101,7 @@ export default function App() {
     };
   }, []);
 
-  // Debounced persistence + native Android AccessibilityService guardian rule sync
+  // Debounced persistence + native Android AccessibilityService guardian rule & theme sync
   useEffect(() => {
     const timer = window.setTimeout(() => {
       saveGuardianState(state);
@@ -137,30 +154,46 @@ export default function App() {
       };
     });
 
-    // On native Android APK, pull real UsageStats screen-time if Usage Access is granted
-    if (snap.environment === 'android-apk' && snap.permissions.usageStatsAccess) {
+    // On native Android APK, pull live auto-detected foreground app & real UsageStats
+    if (snap.environment === 'android-apk') {
       const live = await readNativeLiveContext();
-      if (live && Object.keys(live.todayUsageSecondsByPackage).length > 0) {
-        setState((prev) => {
-          let changed = false;
-          const nextApps = prev.apps.map((app) => {
-            const realSec = live.todayUsageSecondsByPackage[app.packageName];
-            if (typeof realSec === 'number' && realSec >= 0) {
-              const rounded = Math.round(realSec);
-              if (rounded !== app.todaySeconds) {
-                changed = true;
-                return { ...app, todaySeconds: rounded };
+      if (live) {
+        setLiveContext(live);
+        if (Object.keys(live.todayUsageSecondsByPackage).length > 0) {
+          setState((prev) => {
+            let changed = false;
+            const nextApps = prev.apps.map((app) => {
+              const realSec = live.todayUsageSecondsByPackage[app.packageName];
+              if (typeof realSec === 'number' && realSec >= 0) {
+                const rounded = Math.round(realSec);
+                if (rounded !== app.todaySeconds) {
+                  changed = true;
+                  return { ...app, todaySeconds: rounded };
+                }
               }
-            }
-            return app;
+              return app;
+            });
+            return changed ? { ...prev, apps: nextApps } : prev;
           });
-          return changed ? { ...prev, apps: nextApps } : prev;
-        });
+        }
       }
     }
 
     return snap;
   }, []);
+
+  // Poll live detected foreground app & detected apps list on Android APK while active
+  useEffect(() => {
+    if (permissionEnv !== 'android-apk') return;
+    const poll = () => {
+      if (document.visibilityState !== 'visible') return;
+      void readNativeLiveContext().then((live) => {
+        if (live) setLiveContext(live);
+      });
+    };
+    const id = window.setInterval(poll, 4000);
+    return () => window.clearInterval(id);
+  }, [permissionEnv]);
 
   // Query real OS / browser permissions on mount + whenever user returns from Android Settings
   useEffect(() => {
@@ -254,6 +287,33 @@ export default function App() {
     setState((prev) => ({ ...prev, shieldArmed: true }));
   };
 
+  const handleUpdateAutoDetect = (autoDetect: AutoDetectSettings) => {
+    setState((prev) => ({ ...prev, autoDetect }));
+  };
+
+  const handleToggleWhitelistPackage = (packageName: string) => {
+    setState((prev) => {
+      const lower = packageName.toLowerCase();
+      const exists = prev.autoDetect.whitelistedPackages.some(
+        (p) => p.toLowerCase() === lower
+      );
+      const nextList = exists
+        ? prev.autoDetect.whitelistedPackages.filter((p) => p.toLowerCase() !== lower)
+        : [...prev.autoDetect.whitelistedPackages, packageName];
+      return {
+        ...prev,
+        autoDetect: {
+          ...prev.autoDetect,
+          whitelistedPackages: nextList,
+        },
+      };
+    });
+  };
+
+  const handleUpdateTheme = (theme: ThemeSettings) => {
+    setState((prev) => ({ ...prev, theme }));
+  };
+
   const handleToggleApp = (appId: string) => {
     setState((prev) => ({
       ...prev,
@@ -335,7 +395,7 @@ export default function App() {
         onClose={() => setPermissionModalOpen(false)}
       />
 
-      <div className="min-h-[var(--app-height,100dvh)] bg-[#0A0B0E] text-[#F4F5F7] flex flex-col w-full overflow-x-clip">
+      <div className="min-h-[var(--app-height,100dvh)] bg-[var(--snap-canvas)] text-[var(--snap-text)] flex flex-col w-full overflow-x-clip transition-colors">
         <DesktopTopBar
           activeTab={activeTab}
           onSelectTab={setActiveTab}
@@ -361,10 +421,13 @@ export default function App() {
               {activeTab === 'shield' && (
                 <ShieldDashboard
                   state={state}
+                  liveContext={liveContext}
                   permissionEnv={permissionEnv}
                   permissionBusyKey={permissionBusyKey}
                   permissionNotice={permissionNotice}
                   onToggleShield={handleToggleShield}
+                  onUpdateAutoDetect={handleUpdateAutoDetect}
+                  onToggleWhitelistPackage={handleToggleWhitelistPackage}
                   onRequestPermission={(key) => void handleRequestPermission(key)}
                   onOpenPermissionModal={() => setPermissionModalOpen(true)}
                   onRefreshPermissions={handleRefreshPermissions}
@@ -443,6 +506,7 @@ export default function App() {
                 <SettingsView
                   state={state}
                   viewportMetrics={viewportMetrics}
+                  onUpdateTheme={handleUpdateTheme}
                   onUpdateAiConfig={handleUpdateAiConfig}
                   onUpdateTtsConfig={handleUpdateTtsConfig}
                   onToggleFallbackEngineVoice={() =>

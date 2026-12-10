@@ -246,10 +246,10 @@ export function VoiceStudioView({
         {/* Left 7 Cols: Persona Cards */}
         <section className="lg:col-span-7 titanium-card rounded-3xl p-6 sm:p-8 space-y-6">
           <div>
-            <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+            <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--snap-text)]">
               AI Roast Persona & Voice Stack
             </h1>
-            <p className="text-sm text-[#9BA1AE] mt-1">
+            <p className="text-sm text-[var(--snap-text-muted)] mt-1">
               Choose the voice that cuts across your media audio when you cross your
               short-form limit.
             </p>
@@ -265,29 +265,29 @@ export function VoiceStudioView({
                   whileTap={{ scale: 0.985 }}
                   onClick={() => onSelectPersona(persona.id)}
                   aria-pressed={selected}
-                  className={`text-left p-5 rounded-2xl border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4D1C] ${
+                  className={`text-left p-5 rounded-2xl border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--snap-accent)] ${
                     selected
-                      ? 'bg-[#1A1D26] border-[#FF4D1C] shadow-[0_0_0_1px_rgba(255,77,28,0.22)]'
-                      : 'bg-[#0E1016] border-white/[0.08] hover:border-white/20'
+                      ? 'bg-[var(--snap-surface-alt)] border-[var(--snap-accent)] shadow-[0_0_0_1px_var(--snap-accent)]'
+                      : 'bg-[var(--snap-canvas)] border-[var(--snap-border)] hover:border-[var(--snap-border-strong)]'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <h2 className="font-display text-base font-bold text-white">
+                      <h2 className="font-display text-base font-bold text-[var(--snap-text)]">
                         {persona.name}
                       </h2>
-                      <p className="text-xs text-[#9BA1AE] mt-0.5">
+                      <p className="text-xs text-[var(--snap-text-muted)] mt-0.5">
                         {persona.role} · Voice: {persona.voiceName}
                       </p>
                     </div>
                     {selected && (
-                      <span className="w-6 h-6 rounded-full bg-[#FF4D1C] text-white flex items-center justify-center shrink-0">
+                      <span className="w-6 h-6 rounded-full bg-[var(--snap-accent)] text-[var(--snap-accent-fg)] flex items-center justify-center shrink-0">
                         <Check className="w-3.5 h-3.5" aria-hidden="true" />
                       </span>
                     )}
                   </div>
 
-                  <p className="text-xs text-[#CBD0DB] mt-3 leading-relaxed">
+                  <p className="text-xs text-[var(--snap-text-secondary)] mt-3 leading-relaxed">
                     “{persona.sampleQuote}”
                   </p>
                 </motion.button>
@@ -296,10 +296,10 @@ export function VoiceStudioView({
           </div>
 
           {/* Intensity & Auto-Speak */}
-          <div className="pt-2 border-t border-white/[0.08] space-y-5">
+          <div className="pt-2 border-t border-[var(--snap-border)] space-y-5">
             <div className="space-y-2.5">
-              <p className="text-xs font-medium text-[#8E95A4]">Roast Intensity</p>
-              <div className="grid grid-cols-3 gap-2 p-1 bg-[#0A0B0E] border border-white/[0.08] rounded-2xl">
+              <p className="text-xs font-medium text-[var(--snap-text-muted)]">Roast Intensity</p>
+              <div className="grid grid-cols-3 gap-2 p-1 bg-[var(--snap-canvas)] border border-[var(--snap-border)] rounded-2xl">
                 {INTENSITIES.map((item) => {
                   const active = state.intensity === item.id;
                   return (
@@ -309,14 +309,17 @@ export function VoiceStudioView({
                       onClick={() => onSelectIntensity(item.id)}
                       aria-pressed={active}
                       className={`relative min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${
-                        active ? 'text-white' : 'text-[#9BA1AE] hover:text-white'
+                        active
+                          ? 'text-[var(--snap-accent-fg)]'
+                          : 'text-[var(--snap-text-muted)] hover:text-[var(--snap-text)]'
                       }`}
                     >
                       {active && (
                         <motion.span
                           layoutId="intensity-active-bg"
                           transition={{ type: 'spring', stiffness: 460, damping: 34 }}
-                          className="absolute inset-0 rounded-xl bg-[#FF4D1C] shadow-[0_6px_16px_-6px_rgba(255,77,28,0.65)]"
+                          className="absolute inset-0 rounded-xl bg-[var(--snap-accent)]"
+                          style={{ boxShadow: '0 6px 16px -6px var(--snap-accent-glow)' }}
                           aria-hidden="true"
                         />
                       )}
@@ -329,11 +332,11 @@ export function VoiceStudioView({
 
             <div className="flex items-center justify-between gap-4">
               <div>
-                <p className="text-sm font-semibold text-white">
+                <p className="text-sm font-semibold text-[var(--snap-text)]">
                   Auto-Speak Interrupt on Lock
                 </p>
-                <p className="text-xs text-[#8E95A4] mt-0.5">
-                  Automatically duck Reels audio and play the AI voice roast
+                <p className="text-xs text-[var(--snap-text-muted)] mt-0.5">
+                  Automatically duck media audio and play the AI voice roast
                 </p>
               </div>
               <button
@@ -343,7 +346,9 @@ export function VoiceStudioView({
                 aria-label="Toggle auto-speak interrupt on lock"
                 onClick={onToggleAutoSpeak}
                 className={`w-12 h-7 rounded-full p-1 transition-colors shrink-0 flex items-center ${
-                  state.autoSpeakVoice ? 'bg-[#FF4D1C]' : 'bg-[#252936]'
+                  state.autoSpeakVoice
+                    ? 'bg-[var(--snap-accent)]'
+                    : 'bg-[var(--snap-surface-hover)]'
                 }`}
               >
                 <motion.span
@@ -356,14 +361,14 @@ export function VoiceStudioView({
             </div>
 
             {/* SnapOut Pro Voice Engine & Free Auto-Fallback Controls */}
-            <div className="pt-4 border-t border-white/[0.08] space-y-4">
-              <div className="bg-[#0A0B0E] border border-white/[0.08] rounded-2xl p-4 space-y-3.5">
+            <div className="pt-4 border-t border-[var(--snap-border)] space-y-4">
+              <div className="bg-[var(--snap-canvas)] border border-[var(--snap-border)] rounded-2xl p-4 space-y-3.5">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="text-sm font-semibold text-white">
+                    <p className="text-sm font-semibold text-[var(--snap-text)]">
                       Use SnapOut Pro Engine Voice (Free)
                     </p>
-                    <p className="text-xs text-[#8E95A4] mt-0.5 leading-snug">
+                    <p className="text-xs text-[var(--snap-text-muted)] mt-0.5 leading-snug">
                       Built-in high-definition neural voice tuned for {activePersona.name} ({personaProsody.studioLabel}). No paid TTS credits needed.
                     </p>
                   </div>
@@ -375,7 +380,9 @@ export function VoiceStudioView({
                     aria-label="Use SnapOut Pro Engine Voice"
                     onClick={onToggleUseEngineVoice}
                     className={`w-12 h-7 rounded-full p-1 transition-colors shrink-0 flex items-center ${
-                      usingEngineVoice ? 'bg-[#FF4D1C]' : 'bg-[#252936]'
+                      usingEngineVoice
+                        ? 'bg-[var(--snap-accent)]'
+                        : 'bg-[var(--snap-surface-hover)]'
                     }`}
                   >
                     <motion.span
@@ -387,12 +394,12 @@ export function VoiceStudioView({
                   </button>
                 </div>
 
-                <div className="flex items-start justify-between gap-3 pt-3 border-t border-white/[0.06]">
+                <div className="flex items-start justify-between gap-3 pt-3 border-t border-[var(--snap-border)]">
                   <div>
-                    <p className="text-sm font-semibold text-white">
+                    <p className="text-sm font-semibold text-[var(--snap-text)]">
                       Auto-Fallback to Engine Voice
                     </p>
-                    <p className="text-xs text-[#8E95A4] mt-0.5 leading-snug">
+                    <p className="text-xs text-[var(--snap-text-muted)] mt-0.5 leading-snug">
                       Automatically speak with SnapOut Pro Engine if Fish Audio or ElevenLabs runs out of credits or fails.
                     </p>
                   </div>
@@ -404,7 +411,9 @@ export function VoiceStudioView({
                     aria-label="Auto-Fallback to Engine Voice"
                     onClick={onToggleFallbackEngineVoice}
                     className={`w-12 h-7 rounded-full p-1 transition-colors shrink-0 flex items-center ${
-                      state.fallbackToEngineVoice ? 'bg-[#FF4D1C]' : 'bg-[#252936]'
+                      state.fallbackToEngineVoice
+                        ? 'bg-[var(--snap-accent)]'
+                        : 'bg-[var(--snap-surface-hover)]'
                     }`}
                   >
                     <motion.span
@@ -421,16 +430,16 @@ export function VoiceStudioView({
                     type="button"
                     whileTap={{ scale: 0.97 }}
                     onClick={() => void handleTestEngineVoiceDirect()}
-                    className="min-h-[40px] px-3.5 py-2 rounded-xl bg-[#1A1D26] hover:bg-[#242836] border border-white/[0.1] text-xs font-semibold text-white inline-flex items-center gap-1.5 transition-colors"
+                    className="min-h-[40px] px-3.5 py-2 rounded-xl bg-[var(--snap-surface-alt)] hover:bg-[var(--snap-surface-hover)] border border-[var(--snap-border-strong)] text-xs font-semibold text-[var(--snap-text)] inline-flex items-center gap-1.5 transition-colors"
                   >
-                    <Volume2 className="w-3.5 h-3.5 text-[#FF7A54]" aria-hidden="true" />
+                    <Volume2 className="w-3.5 h-3.5 text-[var(--snap-accent)]" aria-hidden="true" />
                     <span>Preview Engine Voice</span>
                   </motion.button>
                   {isSpeaking && (
                     <button
                       type="button"
                       onClick={stopAudio}
-                      className="min-h-[40px] px-3 py-2 rounded-xl bg-[#161922] border border-white/[0.08] text-xs font-semibold text-[#CBD0DB] hover:text-white inline-flex items-center gap-1.5"
+                      className="min-h-[40px] px-3 py-2 rounded-xl bg-[var(--snap-surface-alt)] border border-[var(--snap-border)] text-xs font-semibold text-[var(--snap-text-secondary)] hover:text-[var(--snap-text)] inline-flex items-center gap-1.5"
                     >
                       <Square className="w-3 h-3 fill-current" aria-hidden="true" />
                       <span>Stop</span>
@@ -448,14 +457,20 @@ export function VoiceStudioView({
           <section className="titanium-card rounded-3xl p-6 space-y-4">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-[#FF4D1C]/20 border border-[#FF4D1C]/25 flex items-center justify-center">
-                  <Mic className="w-4 h-4 text-[#FF4D1C]" aria-hidden="true" />
+                <div
+                  className="w-9 h-9 rounded-xl border flex items-center justify-center"
+                  style={{
+                    backgroundColor: 'var(--snap-accent-soft)',
+                    borderColor: 'var(--snap-accent-border)',
+                  }}
+                >
+                  <Mic className="w-4 h-4 text-[var(--snap-accent)]" aria-hidden="true" />
                 </div>
                 <div>
-                  <h2 className="font-display text-base font-bold text-white">
+                  <h2 className="font-display text-base font-bold text-[var(--snap-text)]">
                     Live Voice Audition
                   </h2>
-                  <p className="text-xs text-[#9BA1AE]">
+                  <p className="text-xs text-[var(--snap-text-muted)]">
                     {activePersona.name} · {formatMinutesReadable(daily.totalSecondsToday)} today
                   </p>
                 </div>
@@ -465,7 +480,7 @@ export function VoiceStudioView({
                 {[0, 1, 2, 3, 4].map((bar) => (
                   <span
                     key={bar}
-                    className={`w-1 rounded-full bg-[#FF4D1C] ${
+                    className={`w-1 rounded-full bg-[var(--snap-accent)] ${
                       isSpeaking ? 'voice-bar h-4' : 'h-1.5 opacity-35'
                     }`}
                     style={
@@ -476,30 +491,30 @@ export function VoiceStudioView({
               </div>
             </div>
 
-            <div className="bg-[#0A0B0E] border border-white/[0.08] rounded-2xl p-4 min-h-[112px] flex flex-col justify-center">
+            <div className="bg-[var(--snap-canvas)] border border-[var(--snap-border)] rounded-2xl p-4 min-h-[112px] flex flex-col justify-center">
               {auditionError ? (
-                <div className="flex items-start gap-2 text-xs text-[#FCA5A5]" role="alert">
+                <div className="flex items-start gap-2 text-xs text-rose-500 dark:text-rose-300" role="alert">
                   <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
                   <span>{auditionError}</span>
                 </div>
               ) : auditionRoast ? (
                 <p
                   data-testid="audition-roast-output"
-                  className="text-sm text-white leading-relaxed"
+                  className="text-sm text-[var(--snap-text)] leading-relaxed"
                 >
                   “{auditionRoast}”
                 </p>
               ) : (
-                <p className="text-xs text-[#8E95A4] leading-relaxed">
-                  Test how <strong className="text-white">{activePersona.name}</strong> roasts
+                <p className="text-xs text-[var(--snap-text-muted)] leading-relaxed">
+                  Test how <strong className="text-[var(--snap-text)]">{activePersona.name}</strong> roasts
                   your real screen time right now using{' '}
-                  <strong className="text-white">{activeAiProvider.label}</strong> and{' '}
-                  <strong className="text-white">{activeTtsProvider.label}</strong>.
+                  <strong className="text-[var(--snap-text)]">{activeAiProvider.label}</strong> and{' '}
+                  <strong className="text-[var(--snap-text)]">{activeTtsProvider.label}</strong>.
                 </p>
               )}
 
               {voiceStatus && (
-                <p className="text-xs text-[#FF7A54] mt-2" role="status">
+                <p className="text-xs text-[var(--snap-accent)] mt-2" role="status">
                   {voiceStatus}
                 </p>
               )}
@@ -511,7 +526,8 @@ export function VoiceStudioView({
                 whileTap={{ scale: 0.97 }}
                 onClick={handleAudition}
                 disabled={auditionLoading}
-                className="flex-1 min-h-[46px] px-4 py-2.5 rounded-2xl bg-[#FF4D1C] hover:bg-[#FF5E33] disabled:opacity-50 text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors shadow-[0_8px_22px_-6px_rgba(255,77,28,0.65)]"
+                className="flex-1 min-h-[46px] px-4 py-2.5 rounded-2xl bg-[var(--snap-accent)] hover:bg-[var(--snap-accent-hover)] disabled:opacity-50 text-[var(--snap-accent-fg)] text-sm font-bold flex items-center justify-center gap-2 transition-colors"
+                style={{ boxShadow: '0 8px 22px -6px var(--snap-accent-glow)' }}
               >
                 <Volume2 className="w-4 h-4" aria-hidden="true" />
                 <span>
@@ -528,12 +544,12 @@ export function VoiceStudioView({
                       : () => playAudio(cachedAudio.base64, cachedAudio.mimeType)
                   }
                   aria-label={isSpeaking ? 'Stop audio' : 'Play generated roast audio'}
-                  className="min-h-[46px] min-w-[46px] px-3.5 rounded-2xl bg-[#1A1D26] border border-white/[0.1] text-white flex items-center justify-center hover:bg-[#242836] transition-colors"
+                  className="min-h-[46px] min-w-[46px] px-3.5 rounded-2xl bg-[var(--snap-surface-alt)] border border-[var(--snap-border-strong)] text-[var(--snap-text)] flex items-center justify-center hover:bg-[var(--snap-surface-hover)] transition-colors"
                 >
                   {isSpeaking ? (
-                    <Square className="w-4 h-4 fill-white" aria-hidden="true" />
+                    <Square className="w-4 h-4 fill-current" aria-hidden="true" />
                   ) : (
-                    <Play className="w-4 h-4 fill-white" aria-hidden="true" />
+                    <Play className="w-4 h-4 fill-current" aria-hidden="true" />
                   )}
                 </button>
               )}
@@ -543,10 +559,10 @@ export function VoiceStudioView({
           {/* Unlock Challenge Selector */}
           <section className="titanium-card rounded-3xl p-6 space-y-4">
             <div>
-              <h2 className="font-display text-base font-bold text-white">
+              <h2 className="font-display text-base font-bold text-[var(--snap-text)]">
                 Unlock Challenge Gate
               </h2>
-              <p className="text-xs text-[#9BA1AE] mt-0.5">
+              <p className="text-xs text-[var(--snap-text-muted)] mt-0.5">
                 Required to dismiss the Android lock screen once breached.
               </p>
             </div>
@@ -563,16 +579,16 @@ export function VoiceStudioView({
                     aria-pressed={active}
                     className={`w-full text-left px-4 py-3 rounded-2xl border flex items-center justify-between gap-3 transition-colors ${
                       active
-                        ? 'bg-[#1A1D26] border-[#FF4D1C]'
-                        : 'bg-[#0E1016] border-white/[0.08] hover:border-white/20'
+                        ? 'bg-[var(--snap-surface-alt)] border-[var(--snap-accent)]'
+                        : 'bg-[var(--snap-canvas)] border-[var(--snap-border)] hover:border-[var(--snap-border-strong)]'
                     }`}
                   >
                     <div>
-                      <p className="text-sm font-semibold text-white">{item.label}</p>
-                      <p className="text-xs text-[#8E95A4] mt-0.5">{item.detail}</p>
+                      <p className="text-sm font-semibold text-[var(--snap-text)]">{item.label}</p>
+                      <p className="text-xs text-[var(--snap-text-muted)] mt-0.5">{item.detail}</p>
                     </div>
                     {active && (
-                      <Check className="w-4 h-4 text-[#FF4D1C] shrink-0" aria-hidden="true" />
+                      <Check className="w-4 h-4 text-[var(--snap-accent)] shrink-0" aria-hidden="true" />
                     )}
                   </motion.button>
                 );

@@ -112,18 +112,18 @@ export function RoastLogView({ state, onStartSimulator }: RoastLogViewProps) {
   if (state.logs.length === 0) {
     return (
       <div className="titanium-card rounded-3xl p-10 text-center space-y-4">
-        <Flame className="w-8 h-8 text-[#FF4D1C] mx-auto" aria-hidden="true" />
-        <h1 className="font-display text-2xl font-bold text-white">
+        <Flame className="w-8 h-8 text-[var(--snap-accent)] mx-auto" aria-hidden="true" />
+        <h1 className="font-display text-2xl font-bold text-[var(--snap-text)]">
           No roasts logged yet
         </h1>
-        <p className="text-sm text-[#9BA1AE] max-w-md mx-auto">
+        <p className="text-sm text-[var(--snap-text-muted)] max-w-md mx-auto">
           Trigger a live Reels or Shorts lock to record your first AI voice
           intervention and shareable roast receipt.
         </p>
         <button
           type="button"
           onClick={onStartSimulator}
-          className="min-h-[46px] px-5 py-2.5 rounded-2xl bg-[#FF4D1C] text-white text-sm font-semibold"
+          className="min-h-[46px] px-5 py-2.5 rounded-2xl bg-[var(--snap-accent)] text-[var(--snap-accent-fg)] text-sm font-semibold"
         >
           Launch Live Scroll Test
         </button>
@@ -144,16 +144,16 @@ export function RoastLogView({ state, onStartSimulator }: RoastLogViewProps) {
       <section className="lg:col-span-7 titanium-card rounded-3xl p-6 sm:p-8 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="font-display text-2xl font-extrabold tracking-tight text-white">
+            <h1 className="font-display text-2xl font-extrabold tracking-tight text-[var(--snap-text)]">
               Intervention History
             </h1>
-            <p className="text-xs text-[#9BA1AE] mt-1 tabular-nums">
+            <p className="text-xs text-[var(--snap-text-muted)] mt-1 tabular-nums">
               {state.logs.length} recorded roasts · {state.totalMinutesSaved}m total
               reclaimed
             </p>
           </div>
 
-          <div className="flex items-center gap-1 p-1 bg-[#0A0B0E] border border-white/[0.08] rounded-xl">
+          <div className="flex items-center gap-1 p-1 bg-[var(--snap-canvas)] border border-[var(--snap-border)] rounded-xl">
             {(
               [
                 { id: 'all', label: 'All' },
@@ -167,8 +167,8 @@ export function RoastLogView({ state, onStartSimulator }: RoastLogViewProps) {
                 onClick={() => setFilter(tab.id)}
                 className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
                   filter === tab.id
-                    ? 'bg-[#1D212D] text-white'
-                    : 'text-[#8E95A4] hover:text-white'
+                    ? 'bg-[var(--snap-surface-alt)] text-[var(--snap-text)]'
+                    : 'text-[var(--snap-text-muted)] hover:text-[var(--snap-text)]'
                 }`}
               >
                 {tab.label}
@@ -178,11 +178,11 @@ export function RoastLogView({ state, onStartSimulator }: RoastLogViewProps) {
         </div>
 
         {filteredLogs.length === 0 ? (
-          <p className="text-sm text-[#8E95A4] py-8 text-center">
+          <p className="text-sm text-[var(--snap-text-muted)] py-8 text-center">
             No interventions match this filter yet.
           </p>
         ) : (
-          <div className="divide-y divide-white/[0.06]">
+          <div className="divide-y divide-[var(--snap-border)]">
             {filteredLogs.map((log) => {
               const persona =
                 ROAST_PERSONAS.find((p) => p.id === log.personaId) ??
@@ -194,18 +194,20 @@ export function RoastLogView({ state, onStartSimulator }: RoastLogViewProps) {
                   type="button"
                   onClick={() => setSelectedId(log.id)}
                   className={`w-full text-left py-4 px-3 -mx-3 rounded-2xl transition-colors space-y-2 ${
-                    isSelected ? 'bg-[#181B24]' : 'hover:bg-white/[0.03]'
+                    isSelected
+                      ? 'bg-[var(--snap-surface-alt)]'
+                      : 'hover:bg-[var(--snap-surface-alt)]/50'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="font-semibold text-white">
+                    <span className="font-semibold text-[var(--snap-text)]">
                       {log.appName} · {formatDuration(log.sessionSeconds)}
                     </span>
                     <span
                       className={`font-medium tabular-nums ${
                         log.outcome === 'walked_away'
-                          ? 'text-[#4ADE80]'
-                          : 'text-[#9BA1AE]'
+                          ? 'text-emerald-600 dark:text-emerald-400'
+                          : 'text-[var(--snap-text-muted)]'
                       }`}
                     >
                       {log.outcome === 'walked_away'
@@ -214,11 +216,11 @@ export function RoastLogView({ state, onStartSimulator }: RoastLogViewProps) {
                     </span>
                   </div>
 
-                  <p className="text-sm text-[#D1D5DF] line-clamp-2 leading-relaxed">
+                  <p className="text-sm text-[var(--snap-text-secondary)] line-clamp-2 leading-relaxed">
                     “{log.roastText}”
                   </p>
 
-                  <p className="text-xs text-[#8E95A4] tabular-nums">
+                  <p className="text-xs text-[var(--snap-text-muted)] tabular-nums">
                     {persona.name} · {log.reelsWatched} clips ·{' '}
                     {new Date(log.timestamp).toLocaleTimeString([], {
                       hour: 'numeric',
@@ -236,10 +238,10 @@ export function RoastLogView({ state, onStartSimulator }: RoastLogViewProps) {
       {activeLog && (
         <aside className="lg:col-span-5 titanium-card rounded-3xl p-6 sm:p-7 space-y-5">
           <div className="flex items-center justify-between">
-            <p className="font-display text-sm font-bold text-[#FF7A54]">
+            <p className="font-display text-sm font-bold text-[var(--snap-accent)]">
               Viral Roast Receipt
             </p>
-            <span className="font-mono text-xs text-[#8E95A4] tabular-nums">
+            <span className="font-mono text-xs text-[var(--snap-text-muted)] tabular-nums">
               {new Date(activeLog.timestamp).toLocaleDateString([], {
                 month: 'short',
                 day: 'numeric',
@@ -252,39 +254,41 @@ export function RoastLogView({ state, onStartSimulator }: RoastLogViewProps) {
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-            className="bg-[#0A0B0E] border border-white/[0.1] rounded-2xl p-5 space-y-4"
+            className="bg-[var(--snap-canvas)] border border-[var(--snap-border-strong)] rounded-2xl p-5 space-y-4"
           >
-            <div className="flex items-start justify-between gap-3 border-b border-white/[0.08] pb-3.5">
+            <div className="flex items-start justify-between gap-3 border-b border-[var(--snap-border)] pb-3.5">
               <div className="min-w-0">
-                <p className="font-display text-lg font-extrabold text-white">
+                <p className="font-display text-lg font-extrabold text-[var(--snap-text)]">
                   Caught on {activeLog.appName}
                 </p>
-                <p className="text-xs text-[#9BA1AE] mt-0.5 tabular-nums">
+                <p className="text-xs text-[var(--snap-text-muted)] mt-0.5 tabular-nums">
                   {formatDuration(activeLog.sessionSeconds)} uninterrupted ·{' '}
                   {activeLog.reelsWatched} clips swiped
                 </p>
               </div>
-              <span className="font-mono text-sm font-bold text-[#FF4D1C] tabular-nums shrink-0">
+              <span className="font-mono text-sm font-bold text-[var(--snap-accent)] tabular-nums shrink-0">
                 {formatMinutesReadable(activeLog.totalDailySeconds)}
               </span>
             </div>
 
-            <blockquote className="text-base font-medium text-white leading-relaxed">
+            <blockquote className="text-base font-medium text-[var(--snap-text)] leading-relaxed">
               “{activeLog.roastText}”
             </blockquote>
 
             {(activeLog.detectedActivity || activeAiLabel || activeTtsLabel) && (
-              <div className="text-[11px] text-[#8E95A4] space-y-1 pt-1">
+              <div className="text-[11px] text-[var(--snap-text-muted)] space-y-1 pt-1">
                 {activeLog.detectedActivity && (
                   <p className="truncate">
                     Seen on screen:{' '}
-                    <span className="text-[#CBD0DB]">{activeLog.detectedActivity}</span>
+                    <span className="text-[var(--snap-text-secondary)]">
+                      {activeLog.detectedActivity}
+                    </span>
                   </p>
                 )}
                 {(activeAiLabel || activeTtsLabel) && (
                   <p className="truncate">
                     Stack:{' '}
-                    <span className="text-[#CBD0DB]">
+                    <span className="text-[var(--snap-text-secondary)]">
                       {[activeAiLabel, activeTtsLabel].filter(Boolean).join(' · ')}
                     </span>
                   </p>
@@ -292,7 +296,7 @@ export function RoastLogView({ state, onStartSimulator }: RoastLogViewProps) {
               </div>
             )}
 
-            <div className="pt-2 border-t border-white/[0.08] flex items-center justify-between text-xs text-[#8E95A4]">
+            <div className="pt-2 border-t border-[var(--snap-border)] flex items-center justify-between text-xs text-[var(--snap-text-muted)]">
               <span>
                 {(
                   ROAST_PERSONAS.find((p) => p.id === activeLog.personaId) ??
@@ -311,7 +315,7 @@ export function RoastLogView({ state, onStartSimulator }: RoastLogViewProps) {
           {voiceError && (
             <div
               role="alert"
-              className="flex items-start gap-2 text-xs text-[#FCA5A5]"
+              className="flex items-start gap-2 text-xs text-rose-500 dark:text-rose-300"
             >
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
               <span>{voiceError}</span>
@@ -324,7 +328,8 @@ export function RoastLogView({ state, onStartSimulator }: RoastLogViewProps) {
               whileTap={{ scale: 0.97 }}
               onClick={() => void handlePlayRoast(activeLog)}
               disabled={loadingVoiceId === activeLog.id}
-              className="min-h-[46px] px-4 py-2.5 rounded-2xl bg-[#FF4D1C] hover:bg-[#FF5E33] disabled:opacity-50 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-colors shadow-[0_8px_22px_-6px_rgba(255,77,28,0.65)]"
+              className="min-h-[46px] px-4 py-2.5 rounded-2xl bg-[var(--snap-accent)] hover:bg-[var(--snap-accent-hover)] disabled:opacity-50 text-[var(--snap-accent-fg)] text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-colors"
+              style={{ boxShadow: '0 8px 22px -6px var(--snap-accent-glow)' }}
             >
               {playingId === activeLog.id ? (
                 <VolumeX className="w-4 h-4" aria-hidden="true" />
@@ -344,10 +349,10 @@ export function RoastLogView({ state, onStartSimulator }: RoastLogViewProps) {
               type="button"
               whileTap={{ scale: 0.97 }}
               onClick={() => void handleCopyRoast(activeLog)}
-              className="min-h-[46px] px-4 py-2.5 rounded-2xl bg-[#1A1D26] hover:bg-[#232735] border border-white/[0.1] text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
+              className="min-h-[46px] px-4 py-2.5 rounded-2xl bg-[var(--snap-surface-alt)] hover:bg-[var(--snap-surface-hover)] border border-[var(--snap-border-strong)] text-[var(--snap-text)] text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
             >
               {copiedId === activeLog.id ? (
-                <Check className="w-4 h-4 text-[#4ADE80]" aria-hidden="true" />
+                <Check className="w-4 h-4 text-emerald-500 dark:text-emerald-400" aria-hidden="true" />
               ) : (
                 <Copy className="w-4 h-4" aria-hidden="true" />
               )}

@@ -23,6 +23,7 @@ import type {
   DisplayFitMode,
   GuardianState,
   ScreenAwarenessSettings,
+  ThemeSettings,
   TtsProviderId,
   TtsProviderSettings,
 } from '../types';
@@ -44,10 +45,12 @@ import {
   stopSnapOutEngineVoice,
 } from '../utils/engineVoice';
 import { hasNativeHttpBridge, readClipboardText } from '../utils/nativeBridge';
+import { ThemeStudioSection } from './ThemeStudioSection';
 
 interface SettingsViewProps {
   state: GuardianState;
   viewportMetrics: AdaptiveViewportMetrics;
+  onUpdateTheme: (next: ThemeSettings) => void;
   onUpdateAiConfig: (next: AiProviderSettings) => void;
   onUpdateTtsConfig: (next: TtsProviderSettings) => void;
   onToggleFallbackEngineVoice: () => void;
@@ -62,6 +65,7 @@ const SPRING_THUMB = { type: 'spring' as const, stiffness: 520, damping: 34 };
 export function SettingsView({
   state,
   viewportMetrics,
+  onUpdateTheme,
   onUpdateAiConfig,
   onUpdateTtsConfig,
   onToggleFallbackEngineVoice,
@@ -73,19 +77,16 @@ export function SettingsView({
   const [showAiKey, setShowAiKey] = useState(false);
   const [showTtsKey, setShowTtsKey] = useState(false);
 
-  // AI test state
   const [aiTestLoading, setAiTestLoading] = useState(false);
   const [aiTestResult, setAiTestResult] = useState<string | null>(null);
   const [aiTestError, setAiTestError] = useState<string | null>(null);
 
-  // TTS test state
   const [ttsTestLoading, setTtsTestLoading] = useState(false);
   const [ttsTestSuccess, setTtsTestSuccess] = useState<string | null>(null);
   const [ttsTestError, setTtsTestError] = useState<string | null>(null);
   const [testAudio, setTestAudio] = useState<{ base64: string; mimeType: string } | null>(null);
   const [isSpeaking, setIsSpeaking] = useState(false);
 
-  // APK backend URL draft state
   const [backendDraft, setBackendDraft] = useState(state.backendUrl);
   const [backendError, setBackendError] = useState<string | null>(null);
   const [backendSaved, setBackendSaved] = useState(false);
@@ -287,7 +288,7 @@ export function SettingsView({
     setTestAudio(null);
 
     const sampleLine =
-      'Put the phone down. Ten minutes on Reels is enough—SnapOut voice lock is live.';
+      'Put the phone down. Five minutes on Reels is enough—SnapOut voice lock is live.';
 
     if (state.ttsConfig.provider === 'snapout-engine' && hasNativeHttpBridge()) {
       await speakWithEngineDirect(sampleLine);
@@ -336,26 +337,29 @@ export function SettingsView({
   };
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-7 sm:space-y-8">
       {/* Page Header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-1">
-          <p className="text-xs font-medium text-[#9BA1AE]">
-            AI Brain · Live Screen Context · Custom Voice Stack · Android APK
+          <p className="text-xs font-medium text-[var(--snap-text-muted)]">
+            Theme Studio · AI Brain · Custom Voice Stack · Android APK
           </p>
-          <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
-            Provider & Screen Awareness Settings
+          <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--snap-text)]">
+            Settings & Theme Studio
           </h1>
         </div>
         <motion.button
           type="button"
           whileTap={{ scale: 0.97 }}
           onClick={onOpenLiveTest}
-          className="min-h-[44px] px-4 py-2 rounded-2xl bg-[#1A1D26] hover:bg-[#232735] border border-white/[0.1] text-sm font-semibold text-white whitespace-nowrap transition-colors"
+          className="min-h-[44px] px-4 py-2 rounded-2xl bg-[var(--snap-surface-alt)] hover:bg-[var(--snap-surface-hover)] border border-[var(--snap-border-strong)] text-sm font-semibold text-[var(--snap-text)] whitespace-nowrap transition-colors"
         >
           Test in Live Simulator
         </motion.button>
       </div>
+
+      {/* 0. Theme Studio (12 Themes + Custom Builder) */}
+      <ThemeStudioSection theme={state.theme} onUpdateTheme={onUpdateTheme} />
 
       {/* Main 2-Column Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -365,19 +369,25 @@ export function SettingsView({
           <section className="titanium-card rounded-3xl p-6 sm:p-7 space-y-6">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-[#FF4D1C]/20 border border-[#FF4D1C]/25 flex items-center justify-center shrink-0">
-                  <Brain className="w-5 h-5 text-[#FF4D1C]" aria-hidden="true" />
+                <div
+                  className="w-10 h-10 rounded-2xl border flex items-center justify-center shrink-0"
+                  style={{
+                    backgroundColor: 'var(--snap-accent-soft)',
+                    borderColor: 'var(--snap-accent-border)',
+                  }}
+                >
+                  <Brain className="w-5 h-5 text-[var(--snap-accent)]" aria-hidden="true" />
                 </div>
                 <div>
-                  <h2 className="font-display text-lg font-bold text-white">
+                  <h2 className="font-display text-lg font-bold text-[var(--snap-text)]">
                     AI Roast Brain Provider
                   </h2>
-                  <p className="text-xs text-[#9BA1AE] mt-0.5">
+                  <p className="text-xs text-[var(--snap-text-muted)] mt-0.5">
                     Pick the AI model that inspects your phone activity and writes live roasts.
                   </p>
                 </div>
               </div>
-              <span className="text-xs font-semibold text-[#CBD0DB] whitespace-nowrap">
+              <span className="text-xs font-semibold text-[var(--snap-text-secondary)] whitespace-nowrap">
                 {selectedAiEntry.label}
               </span>
             </div>
@@ -397,28 +407,28 @@ export function SettingsView({
                     whileTap={{ scale: 0.985 }}
                     aria-pressed={active}
                     onClick={() => handleSelectAiProvider(item.id)}
-                    className={`text-left p-4 rounded-2xl border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4D1C] ${
+                    className={`text-left p-4 rounded-2xl border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--snap-accent)] ${
                       active
-                        ? 'bg-[#1A1D26] border-[#FF4D1C] shadow-[0_0_0_1px_rgba(255,77,28,0.22)]'
-                        : 'bg-[#0E1016] border-white/[0.08] hover:border-white/20'
+                        ? 'bg-[var(--snap-surface-alt)] border-[var(--snap-accent)] shadow-[0_0_0_1px_var(--snap-accent)]'
+                        : 'bg-[var(--snap-canvas)] border-[var(--snap-border)] hover:border-[var(--snap-border-strong)]'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-display text-sm font-bold text-white">
+                      <span className="font-display text-sm font-bold text-[var(--snap-text)]">
                         {item.label}
                       </span>
                       <div className="flex items-center gap-1.5 shrink-0">
                         {hasSavedKey && !active && (
-                          <span className="text-[11px] font-medium text-[#86EFAC]">
+                          <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
                             Key set
                           </span>
                         )}
                         {active && (
-                          <Check className="w-4 h-4 text-[#FF4D1C]" aria-hidden="true" />
+                          <Check className="w-4 h-4 text-[var(--snap-accent)]" aria-hidden="true" />
                         )}
                       </div>
                     </div>
-                    <p className="text-xs text-[#8E95A4] mt-1 leading-snug">
+                    <p className="text-xs text-[var(--snap-text-muted)] mt-1 leading-snug">
                       {item.summary}
                     </p>
                   </motion.button>
@@ -427,13 +437,13 @@ export function SettingsView({
             </div>
 
             {/* Provider Credentials & Model Form */}
-            <div className="space-y-4 pt-2 border-t border-white/[0.08]">
+            <div className="space-y-4 pt-2 border-t border-[var(--snap-border)]">
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
                     <label
                       htmlFor="ai-provider-key"
-                      className="text-xs font-semibold text-[#D1D5DF] truncate"
+                      className="text-xs font-semibold text-[var(--snap-text-secondary)] truncate"
                     >
                       {selectedAiEntry.label} API Key{' '}
                       {selectedAiEntry.requiresKey ? '(Required)' : '(Optional)'}
@@ -441,14 +451,14 @@ export function SettingsView({
                     {state.aiConfig.apiKey.trim().length > 0 && (
                       <span
                         data-testid="ai-key-saved-status"
-                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#86EFAC] shrink-0"
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 shrink-0"
                       >
                         <Check className="w-3 h-3" aria-hidden="true" />
                         Saved
                       </span>
                     )}
                   </div>
-                  <span className="font-mono text-[11px] text-[#8E95A4] truncate max-w-[180px] hidden sm:inline">
+                  <span className="font-mono text-[11px] text-[var(--snap-text-muted)] truncate max-w-[180px] hidden sm:inline">
                     {selectedAiEntry.endpointDisplay}
                   </span>
                 </div>
@@ -465,13 +475,13 @@ export function SettingsView({
                       value={state.aiConfig.apiKey}
                       onChange={(e) => handleUpdateAiKey(e.target.value)}
                       placeholder={selectedAiEntry.keyPlaceholder}
-                      className="w-full min-h-[44px] bg-[#0A0B0E] border border-white/[0.12] focus:border-[#FF4D1C] rounded-xl pl-3.5 pr-11 py-2.5 text-sm font-mono text-white placeholder:text-[#6B7280] focus:outline-none transition-colors"
+                      className="w-full min-h-[44px] bg-[var(--snap-canvas)] border border-[var(--snap-border-strong)] focus:border-[var(--snap-accent)] rounded-xl pl-3.5 pr-11 py-2.5 text-sm font-mono text-[var(--snap-text)] placeholder:text-[var(--snap-text-muted)] focus:outline-none transition-colors"
                     />
                     <button
                       type="button"
                       onClick={() => setShowAiKey((v) => !v)}
                       aria-label={showAiKey ? 'Hide AI API key' : 'Show AI API key'}
-                      className="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-lg flex items-center justify-center text-[#8E95A4] hover:text-white"
+                      className="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-lg flex items-center justify-center text-[var(--snap-text-muted)] hover:text-[var(--snap-text)]"
                     >
                       {showAiKey ? (
                         <EyeOff className="w-4 h-4" aria-hidden="true" />
@@ -485,7 +495,7 @@ export function SettingsView({
                     type="button"
                     onClick={() => void handlePasteIntoField('aiKey')}
                     aria-label="Paste AI API key from clipboard"
-                    className="min-h-[44px] px-3 rounded-xl bg-[#181B23] hover:bg-[#232735] border border-white/[0.1] inline-flex items-center gap-1.5 text-xs font-semibold text-[#CBD0DB] hover:text-white transition-colors shrink-0"
+                    className="min-h-[44px] px-3 rounded-xl bg-[var(--snap-surface-alt)] hover:bg-[var(--snap-surface-hover)] border border-[var(--snap-border-strong)] inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--snap-text-secondary)] hover:text-[var(--snap-text)] transition-colors shrink-0"
                   >
                     <ClipboardPaste className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Paste</span>
@@ -496,13 +506,13 @@ export function SettingsView({
                       type="button"
                       onClick={() => handleUpdateAiKey('')}
                       aria-label="Clear AI API key"
-                      className="min-h-[44px] min-w-[44px] rounded-xl bg-[#181B23] border border-white/[0.08] flex items-center justify-center text-[#9BA1AE] hover:text-white transition-colors shrink-0"
+                      className="min-h-[44px] min-w-[44px] rounded-xl bg-[var(--snap-surface-alt)] border border-[var(--snap-border)] flex items-center justify-center text-[var(--snap-text-muted)] hover:text-[var(--snap-text)] transition-colors shrink-0"
                     >
                       <Trash2 className="w-4 h-4" aria-hidden="true" />
                     </button>
                   )}
                 </div>
-                <p className="text-[11px] text-[#8E95A4]">
+                <p className="text-[11px] text-[var(--snap-text-muted)]">
                   Saved privately on this device per provider and sent exclusively to {selectedAiEntry.vendor}.
                 </p>
               </div>
@@ -510,7 +520,7 @@ export function SettingsView({
               <div className="space-y-2">
                 <label
                   htmlFor="ai-provider-model"
-                  className="text-xs font-semibold text-[#D1D5DF]"
+                  className="text-xs font-semibold text-[var(--snap-text-secondary)]"
                 >
                   Model ID
                 </label>
@@ -521,7 +531,7 @@ export function SettingsView({
                   value={state.aiConfig.model}
                   onChange={(e) => handleUpdateAiModel(e.target.value)}
                   placeholder={selectedAiEntry.defaultModel}
-                  className="w-full min-h-[44px] bg-[#0A0B0E] border border-white/[0.12] focus:border-[#FF4D1C] rounded-xl px-3.5 py-2.5 text-sm font-mono text-white placeholder:text-[#6B7280] focus:outline-none transition-colors"
+                  className="w-full min-h-[44px] bg-[var(--snap-canvas)] border border-[var(--snap-border-strong)] focus:border-[var(--snap-accent)] rounded-xl px-3.5 py-2.5 text-sm font-mono text-[var(--snap-text)] placeholder:text-[var(--snap-text-muted)] focus:outline-none transition-colors"
                 />
                 <div className="flex flex-wrap gap-2 pt-1">
                   {selectedAiEntry.suggestedModels.map((modelId) => {
@@ -533,8 +543,8 @@ export function SettingsView({
                         onClick={() => handleUpdateAiModel(modelId)}
                         className={`min-h-[34px] px-3 py-1 rounded-lg font-mono text-xs transition-colors ${
                           isPicked
-                            ? 'bg-white text-[#0A0B0E] font-semibold'
-                            : 'bg-[#181B23] text-[#9BA1AE] hover:text-white border border-white/[0.08]'
+                            ? 'bg-[var(--snap-text)] text-[var(--snap-canvas)] font-semibold'
+                            : 'bg-[var(--snap-surface-alt)] text-[var(--snap-text-muted)] hover:text-[var(--snap-text)] border border-[var(--snap-border)]'
                         }`}
                       >
                         {modelId}
@@ -550,7 +560,8 @@ export function SettingsView({
                   whileTap={{ scale: 0.97 }}
                   onClick={() => void handleTestAi()}
                   disabled={aiTestLoading}
-                  className="min-h-[44px] px-4 py-2 rounded-xl bg-[#FF4D1C] hover:bg-[#FF5E33] disabled:opacity-50 text-white text-sm font-semibold transition-colors whitespace-nowrap shadow-[0_6px_18px_-6px_rgba(255,77,28,0.65)]"
+                  className="min-h-[44px] px-4 py-2 rounded-xl bg-[var(--snap-accent)] hover:bg-[var(--snap-accent-hover)] disabled:opacity-50 text-[var(--snap-accent-fg)] text-sm font-semibold transition-colors whitespace-nowrap"
+                  style={{ boxShadow: '0 6px 18px -6px var(--snap-accent-glow)' }}
                 >
                   {aiTestLoading ? 'Testing AI Brain...' : 'Test AI Brain'}
                 </motion.button>
@@ -559,7 +570,7 @@ export function SettingsView({
               {aiTestError && (
                 <div
                   role="alert"
-                  className="p-3.5 rounded-xl bg-[#261416] border border-[#EF4444]/35 flex items-start gap-2 text-xs text-[#FCA5A5]"
+                  className="p-3.5 rounded-xl bg-rose-500/12 border border-rose-500/35 flex items-start gap-2 text-xs text-rose-600 dark:text-rose-300"
                 >
                   <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
                   <span>{aiTestError}</span>
@@ -570,13 +581,13 @@ export function SettingsView({
                 <div
                   role="status"
                   data-testid="ai-test-success"
-                  className="p-3.5 rounded-xl bg-[#132219] border border-[#22C55E]/35 space-y-1 text-xs"
+                  className="p-3.5 rounded-xl bg-emerald-500/12 border border-emerald-500/35 space-y-1 text-xs"
                 >
-                  <div className="flex items-center gap-1.5 font-semibold text-[#86EFAC]">
+                  <div className="flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-300">
                     <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
                     <span>Connected to {selectedAiEntry.label}</span>
                   </div>
-                  <p className="text-white/95">“{aiTestResult}”</p>
+                  <p className="text-[var(--snap-text)]">“{aiTestResult}”</p>
                 </div>
               )}
             </div>
@@ -586,19 +597,25 @@ export function SettingsView({
           <section className="titanium-card rounded-3xl p-6 sm:p-7 space-y-6">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-[#FF4D1C]/20 border border-[#FF4D1C]/25 flex items-center justify-center shrink-0">
-                  <AudioWaveform className="w-5 h-5 text-[#FF4D1C]" aria-hidden="true" />
+                <div
+                  className="w-10 h-10 rounded-2xl border flex items-center justify-center shrink-0"
+                  style={{
+                    backgroundColor: 'var(--snap-accent-soft)',
+                    borderColor: 'var(--snap-accent-border)',
+                  }}
+                >
+                  <AudioWaveform className="w-5 h-5 text-[var(--snap-accent)]" aria-hidden="true" />
                 </div>
                 <div>
-                  <h2 className="font-display text-lg font-bold text-white">
+                  <h2 className="font-display text-lg font-bold text-[var(--snap-text)]">
                     Custom Voice TTS Provider
                   </h2>
-                  <p className="text-xs text-[#9BA1AE] mt-0.5">
+                  <p className="text-xs text-[var(--snap-text-muted)] mt-0.5">
                     Use SnapOut Pro Engine (Free), Gemini Voice, Fish Audio (free s2.1-pro-free), or ElevenLabs.
                   </p>
                 </div>
               </div>
-              <span className="text-xs font-semibold text-[#CBD0DB] whitespace-nowrap">
+              <span className="text-xs font-semibold text-[var(--snap-text-secondary)] whitespace-nowrap">
                 {selectedTtsEntry.label}
               </span>
             </div>
@@ -613,21 +630,21 @@ export function SettingsView({
                     whileTap={{ scale: 0.985 }}
                     aria-pressed={active}
                     onClick={() => handleSelectTtsProvider(item.id)}
-                    className={`text-left p-4 rounded-2xl border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4D1C] ${
+                    className={`text-left p-4 rounded-2xl border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--snap-accent)] ${
                       active
-                        ? 'bg-[#1A1D26] border-[#FF4D1C] shadow-[0_0_0_1px_rgba(255,77,28,0.22)]'
-                        : 'bg-[#0E1016] border-white/[0.08] hover:border-white/20'
+                        ? 'bg-[var(--snap-surface-alt)] border-[var(--snap-accent)] shadow-[0_0_0_1px_var(--snap-accent)]'
+                        : 'bg-[var(--snap-canvas)] border-[var(--snap-border)] hover:border-[var(--snap-border-strong)]'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-display text-sm font-bold text-white">
+                      <span className="font-display text-sm font-bold text-[var(--snap-text)]">
                         {item.label}
                       </span>
                       {active && (
-                        <Check className="w-4 h-4 text-[#FF4D1C] shrink-0" aria-hidden="true" />
+                        <Check className="w-4 h-4 text-[var(--snap-accent)] shrink-0" aria-hidden="true" />
                       )}
                     </div>
-                    <p className="text-xs text-[#8E95A4] mt-1 leading-snug">
+                    <p className="text-xs text-[var(--snap-text-muted)] mt-1 leading-snug">
                       {item.summary}
                     </p>
                   </motion.button>
@@ -636,27 +653,27 @@ export function SettingsView({
             </div>
 
             {selectedTtsEntry.requiresKey && (
-              <div className="space-y-4 pt-2 border-t border-white/[0.08]">
+              <div className="space-y-4 pt-2 border-t border-[var(--snap-border)]">
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
                       <label
                         htmlFor="tts-provider-key"
-                        className="text-xs font-semibold text-[#D1D5DF] truncate"
+                        className="text-xs font-semibold text-[var(--snap-text-secondary)] truncate"
                       >
                         {selectedTtsEntry.label} API Key
                       </label>
                       {state.ttsConfig.apiKey.trim().length > 0 && (
                         <span
                           data-testid="tts-key-saved-status"
-                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#86EFAC] shrink-0"
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 shrink-0"
                         >
                           <Check className="w-3 h-3" aria-hidden="true" />
                           Saved
                         </span>
                       )}
                     </div>
-                    <span className="font-mono text-[11px] text-[#8E95A4] truncate max-w-[180px] hidden sm:inline">
+                    <span className="font-mono text-[11px] text-[var(--snap-text-muted)] truncate max-w-[180px] hidden sm:inline">
                       {selectedTtsEntry.endpointDisplay}
                     </span>
                   </div>
@@ -673,13 +690,13 @@ export function SettingsView({
                         value={state.ttsConfig.apiKey}
                         onChange={(e) => handleUpdateTtsKey(e.target.value)}
                         placeholder={selectedTtsEntry.keyPlaceholder}
-                        className="w-full min-h-[44px] bg-[#0A0B0E] border border-white/[0.12] focus:border-[#FF4D1C] rounded-xl pl-3.5 pr-11 py-2.5 text-sm font-mono text-white placeholder:text-[#6B7280] focus:outline-none transition-colors"
+                        className="w-full min-h-[44px] bg-[var(--snap-canvas)] border border-[var(--snap-border-strong)] focus:border-[var(--snap-accent)] rounded-xl pl-3.5 pr-11 py-2.5 text-sm font-mono text-[var(--snap-text)] placeholder:text-[var(--snap-text-muted)] focus:outline-none transition-colors"
                       />
                       <button
                         type="button"
                         onClick={() => setShowTtsKey((v) => !v)}
                         aria-label={showTtsKey ? 'Hide TTS API key' : 'Show TTS API key'}
-                        className="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-lg flex items-center justify-center text-[#8E95A4] hover:text-white"
+                        className="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-lg flex items-center justify-center text-[var(--snap-text-muted)] hover:text-[var(--snap-text)]"
                       >
                         {showTtsKey ? (
                           <EyeOff className="w-4 h-4" aria-hidden="true" />
@@ -693,7 +710,7 @@ export function SettingsView({
                       type="button"
                       onClick={() => void handlePasteIntoField('ttsKey')}
                       aria-label="Paste TTS API key from clipboard"
-                      className="min-h-[44px] px-3 rounded-xl bg-[#181B23] hover:bg-[#232735] border border-white/[0.1] inline-flex items-center gap-1.5 text-xs font-semibold text-[#CBD0DB] hover:text-white transition-colors shrink-0"
+                      className="min-h-[44px] px-3 rounded-xl bg-[var(--snap-surface-alt)] hover:bg-[var(--snap-surface-hover)] border border-[var(--snap-border-strong)] inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--snap-text-secondary)] hover:text-[var(--snap-text)] transition-colors shrink-0"
                     >
                       <ClipboardPaste className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>Paste</span>
@@ -704,7 +721,7 @@ export function SettingsView({
                         type="button"
                         onClick={() => handleUpdateTtsKey('')}
                         aria-label="Clear TTS API key"
-                        className="min-h-[44px] min-w-[44px] rounded-xl bg-[#181B23] border border-white/[0.08] flex items-center justify-center text-[#9BA1AE] hover:text-white transition-colors shrink-0"
+                        className="min-h-[44px] min-w-[44px] rounded-xl bg-[var(--snap-surface-alt)] border border-[var(--snap-border)] flex items-center justify-center text-[var(--snap-text-muted)] hover:text-[var(--snap-text)] transition-colors shrink-0"
                       >
                         <Trash2 className="w-4 h-4" aria-hidden="true" />
                       </button>
@@ -717,7 +734,7 @@ export function SettingsView({
                     <div className="flex items-center justify-between gap-2">
                       <label
                         htmlFor="tts-voice-id"
-                        className="text-xs font-semibold text-[#D1D5DF] truncate"
+                        className="text-xs font-semibold text-[var(--snap-text-secondary)] truncate"
                       >
                         {state.ttsConfig.provider === 'fish-audio'
                           ? 'Fish Audio Voice / Reference ID'
@@ -726,7 +743,7 @@ export function SettingsView({
                       {state.ttsConfig.voiceId.trim().length > 0 && (
                         <span
                           data-testid="tts-voice-saved-status"
-                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#86EFAC] shrink-0"
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 shrink-0"
                         >
                           <Check className="w-3 h-3" aria-hidden="true" />
                           Saved
@@ -744,13 +761,13 @@ export function SettingsView({
                         value={state.ttsConfig.voiceId}
                         onChange={(e) => handleUpdateTtsVoiceId(e.target.value)}
                         placeholder={selectedTtsEntry.voiceIdPlaceholder}
-                        className="flex-1 min-w-0 min-h-[44px] bg-[#0A0B0E] border border-white/[0.12] focus:border-[#FF4D1C] rounded-xl px-3.5 py-2.5 text-sm font-mono text-white placeholder:text-[#6B7280] focus:outline-none transition-colors"
+                        className="flex-1 min-w-0 min-h-[44px] bg-[var(--snap-canvas)] border border-[var(--snap-border-strong)] focus:border-[var(--snap-accent)] rounded-xl px-3.5 py-2.5 text-sm font-mono text-[var(--snap-text)] placeholder:text-[var(--snap-text-muted)] focus:outline-none transition-colors"
                       />
                       <button
                         type="button"
                         onClick={() => void handlePasteIntoField('ttsVoiceId')}
                         aria-label="Paste Voice ID from clipboard"
-                        className="min-h-[44px] px-3 rounded-xl bg-[#181B23] hover:bg-[#232735] border border-white/[0.1] inline-flex items-center gap-1 text-xs font-semibold text-[#CBD0DB] hover:text-white transition-colors shrink-0"
+                        className="min-h-[44px] px-3 rounded-xl bg-[var(--snap-surface-alt)] hover:bg-[var(--snap-surface-hover)] border border-[var(--snap-border-strong)] inline-flex items-center gap-1 text-xs font-semibold text-[var(--snap-text-secondary)] hover:text-[var(--snap-text)] transition-colors shrink-0"
                       >
                         <ClipboardPaste className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>
@@ -760,7 +777,7 @@ export function SettingsView({
                   <div className="space-y-2">
                     <label
                       htmlFor="tts-model-id"
-                      className="text-xs font-semibold text-[#D1D5DF]"
+                      className="text-xs font-semibold text-[var(--snap-text-secondary)]"
                     >
                       Voice Model
                     </label>
@@ -774,14 +791,14 @@ export function SettingsView({
                       value={state.ttsConfig.modelId}
                       onChange={(e) => handleUpdateTtsModelId(e.target.value)}
                       placeholder={selectedTtsEntry.defaultModelId}
-                      className="w-full min-h-[44px] bg-[#0A0B0E] border border-white/[0.12] focus:border-[#FF4D1C] rounded-xl px-3.5 py-2.5 text-sm font-mono text-white placeholder:text-[#6B7280] focus:outline-none transition-colors"
+                      className="w-full min-h-[44px] bg-[var(--snap-canvas)] border border-[var(--snap-border-strong)] focus:border-[var(--snap-accent)] rounded-xl px-3.5 py-2.5 text-sm font-mono text-[var(--snap-text)] placeholder:text-[var(--snap-text-muted)] focus:outline-none transition-colors"
                     />
                   </div>
                 </div>
 
                 {selectedTtsEntry.suggestedModels && (
                   <div className="space-y-1.5">
-                    <p className="text-[11px] text-[#8E95A4]">
+                    <p className="text-[11px] text-[var(--snap-text-muted)]">
                       {state.ttsConfig.provider === 'fish-audio'
                         ? 'Quick Fish Audio models (s2.1-pro-free & s3-pro-free require zero paid credits)'
                         : 'Recommended voice models'}
@@ -794,8 +811,8 @@ export function SettingsView({
                           onClick={() => handleUpdateTtsModelId(modelOpt)}
                           className={`min-h-[34px] px-3 py-1 rounded-lg font-mono text-xs transition-colors ${
                             state.ttsConfig.modelId === modelOpt
-                              ? 'bg-white text-[#0A0B0E] font-semibold'
-                              : 'bg-[#181B23] text-[#CBD0DB] hover:text-white border border-white/[0.08]'
+                              ? 'bg-[var(--snap-text)] text-[var(--snap-canvas)] font-semibold'
+                              : 'bg-[var(--snap-surface-alt)] text-[var(--snap-text-secondary)] hover:text-[var(--snap-text)] border border-[var(--snap-border)]'
                           }`}
                         >
                           {modelOpt}
@@ -807,7 +824,7 @@ export function SettingsView({
 
                 {selectedTtsEntry.sampleVoicePresets && (
                   <div className="space-y-1.5">
-                    <p className="text-[11px] text-[#8E95A4]">
+                    <p className="text-[11px] text-[var(--snap-text-muted)]">
                       Quick starter ElevenLabs Voice IDs
                     </p>
                     <div className="flex flex-wrap gap-2">
@@ -818,8 +835,8 @@ export function SettingsView({
                           onClick={() => handleUpdateTtsVoiceId(preset.id)}
                           className={`min-h-[34px] px-3 py-1 rounded-lg text-xs transition-colors ${
                             state.ttsConfig.voiceId === preset.id
-                              ? 'bg-white text-[#0A0B0E] font-semibold'
-                              : 'bg-[#181B23] text-[#CBD0DB] hover:text-white border border-white/[0.08]'
+                              ? 'bg-[var(--snap-text)] text-[var(--snap-canvas)] font-semibold'
+                              : 'bg-[var(--snap-surface-alt)] text-[var(--snap-text-secondary)] hover:text-[var(--snap-text)] border border-[var(--snap-border)]'
                           }`}
                         >
                           {preset.label}
@@ -832,12 +849,12 @@ export function SettingsView({
             )}
 
             {/* Auto-Fallback to SnapOut Pro Engine Voice */}
-            <div className="flex items-center justify-between gap-4 pt-3 border-t border-white/[0.08]">
+            <div className="flex items-center justify-between gap-4 pt-3 border-t border-[var(--snap-border)]">
               <div className="min-w-0">
-                <p className="text-sm font-semibold text-white">
+                <p className="text-sm font-semibold text-[var(--snap-text)]">
                   Auto-Fallback to SnapOut Pro Engine
                 </p>
-                <p className="text-xs text-[#8E95A4] mt-0.5 leading-snug">
+                <p className="text-xs text-[var(--snap-text-muted)] mt-0.5 leading-snug">
                   If Fish Audio or ElevenLabs hits a credit limit or fails, automatically roast using SnapOut’s free neural voice engine.
                 </p>
               </div>
@@ -848,7 +865,9 @@ export function SettingsView({
                 aria-label="Toggle auto-fallback to SnapOut Pro Engine voice"
                 onClick={onToggleFallbackEngineVoice}
                 className={`w-12 h-7 rounded-full p-1 transition-colors shrink-0 flex items-center ${
-                  state.fallbackToEngineVoice ? 'bg-[#FF4D1C]' : 'bg-[#252936]'
+                  state.fallbackToEngineVoice
+                    ? 'bg-[var(--snap-accent)]'
+                    : 'bg-[var(--snap-surface-hover)]'
                 }`}
               >
                 <motion.span
@@ -866,7 +885,8 @@ export function SettingsView({
                 whileTap={{ scale: 0.97 }}
                 onClick={() => void handleTestTts()}
                 disabled={ttsTestLoading}
-                className="min-h-[44px] px-4 py-2 rounded-xl bg-[#FF4D1C] hover:bg-[#FF5E33] disabled:opacity-50 text-white text-sm font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap shadow-[0_6px_18px_-6px_rgba(255,77,28,0.65)]"
+                className="min-h-[44px] px-4 py-2 rounded-xl bg-[var(--snap-accent)] hover:bg-[var(--snap-accent-hover)] disabled:opacity-50 text-[var(--snap-accent-fg)] text-sm font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap"
+                style={{ boxShadow: '0 6px 18px -6px var(--snap-accent-glow)' }}
               >
                 <Volume2 className="w-4 h-4" aria-hidden="true" />
                 <span>
@@ -883,12 +903,12 @@ export function SettingsView({
                       : () => playTestAudio(testAudio.base64, testAudio.mimeType)
                   }
                   aria-label={isSpeaking ? 'Stop test audio' : 'Play test audio'}
-                  className="min-h-[44px] px-4 rounded-xl bg-[#1A1D26] border border-white/[0.1] text-white text-xs font-semibold inline-flex items-center gap-1.5"
+                  className="min-h-[44px] px-4 rounded-xl bg-[var(--snap-surface-alt)] border border-[var(--snap-border-strong)] text-[var(--snap-text)] text-xs font-semibold inline-flex items-center gap-1.5"
                 >
                   {isSpeaking ? (
-                    <Square className="w-3.5 h-3.5 fill-white" aria-hidden="true" />
+                    <Square className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
                   ) : (
-                    <Play className="w-3.5 h-3.5 fill-white" aria-hidden="true" />
+                    <Play className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
                   )}
                   <span>{isSpeaking ? 'Stop' : 'Replay'}</span>
                 </button>
@@ -898,7 +918,7 @@ export function SettingsView({
             {ttsTestError && (
               <div
                 role="alert"
-                className="p-3.5 rounded-xl bg-[#261416] border border-[#EF4444]/35 flex items-start gap-2 text-xs text-[#FCA5A5]"
+                className="p-3.5 rounded-xl bg-rose-500/12 border border-rose-500/35 flex items-start gap-2 text-xs text-rose-600 dark:text-rose-300"
               >
                 <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
                 <span>{ttsTestError}</span>
@@ -908,7 +928,7 @@ export function SettingsView({
             {ttsTestSuccess && (
               <div
                 role="status"
-                className="p-3.5 rounded-xl bg-[#132219] border border-[#22C55E]/35 flex items-center gap-2 text-xs text-[#86EFAC]"
+                className="p-3.5 rounded-xl bg-emerald-500/12 border border-emerald-500/35 flex items-center gap-2 text-xs text-emerald-700 dark:text-emerald-300"
               >
                 <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>{ttsTestSuccess}</span>
@@ -922,14 +942,20 @@ export function SettingsView({
           <section className="titanium-card rounded-3xl p-6 sm:p-7 space-y-5">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-[#FF4D1C]/20 border border-[#FF4D1C]/25 flex items-center justify-center shrink-0">
-                  <ScanEye className="w-5 h-5 text-[#FF4D1C]" aria-hidden="true" />
+                <div
+                  className="w-10 h-10 rounded-2xl border flex items-center justify-center shrink-0"
+                  style={{
+                    backgroundColor: 'var(--snap-accent-soft)',
+                    borderColor: 'var(--snap-accent-border)',
+                  }}
+                >
+                  <ScanEye className="w-5 h-5 text-[var(--snap-accent)]" aria-hidden="true" />
                 </div>
                 <div>
-                  <h2 className="font-display text-lg font-bold text-white">
+                  <h2 className="font-display text-lg font-bold text-[var(--snap-text)]">
                     Live Phone Screen Vision
                   </h2>
-                  <p className="text-xs text-[#9BA1AE] mt-0.5">
+                  <p className="text-xs text-[var(--snap-text-muted)] mt-0.5">
                     Let the AI see which app and content you are actively scrolling.
                   </p>
                 </div>
@@ -947,7 +973,9 @@ export function SettingsView({
                   })
                 }
                 className={`w-12 h-7 rounded-full p-1 transition-colors shrink-0 flex items-center ${
-                  state.screenAwareness.enabled ? 'bg-[#FF4D1C]' : 'bg-[#252936]'
+                  state.screenAwareness.enabled
+                    ? 'bg-[var(--snap-accent)]'
+                    : 'bg-[var(--snap-surface-hover)]'
                 }`}
               >
                 <motion.span
@@ -959,13 +987,13 @@ export function SettingsView({
               </button>
             </div>
 
-            <div className="divide-y divide-white/[0.06]">
+            <div className="divide-y divide-[var(--snap-border)]">
               {[
                 {
                   key: 'readForegroundApp' as const,
                   title: 'Foreground App & Activity',
                   detail:
-                    'Detects the active Android package and screen (Reels, Shorts, TikTok, X, Reddit).',
+                    'Detects any active Android app (Reels, Shorts, TikTok, Telegram, Games, Browsers) automatically.',
                 },
                 {
                   key: 'readScreenText' as const,
@@ -988,10 +1016,10 @@ export function SettingsView({
                     className="py-3.5 first:pt-0 last:pb-0 flex items-start justify-between gap-3"
                   >
                     <div className="min-w-0">
-                      <p className="text-sm font-semibold text-white">
+                      <p className="text-sm font-semibold text-[var(--snap-text)]">
                         {toggle.title}
                       </p>
-                      <p className="text-xs text-[#8E95A4] leading-snug mt-0.5">
+                      <p className="text-xs text-[var(--snap-text-muted)] leading-snug mt-0.5">
                         {toggle.detail}
                       </p>
                     </div>
@@ -1008,7 +1036,9 @@ export function SettingsView({
                         })
                       }
                       className={`w-11 h-6 rounded-full p-0.5 transition-colors shrink-0 disabled:opacity-35 flex items-center ${
-                        checked ? 'bg-[#FF4D1C]' : 'bg-[#252936]'
+                        checked
+                          ? 'bg-[var(--snap-accent)]'
+                          : 'bg-[var(--snap-surface-hover)]'
                       }`}
                     >
                       <motion.span
@@ -1024,8 +1054,8 @@ export function SettingsView({
             </div>
 
             {/* Inspection Cadence */}
-            <div className="space-y-2 pt-2 border-t border-white/[0.08]">
-              <p className="text-xs font-semibold text-[#D1D5DF]">
+            <div className="space-y-2 pt-2 border-t border-[var(--snap-border)]">
+              <p className="text-xs font-semibold text-[var(--snap-text-secondary)]">
                 Foreground Poll Interval
               </p>
               <div className="grid grid-cols-4 gap-2">
@@ -1042,8 +1072,8 @@ export function SettingsView({
                     }
                     className={`min-h-[40px] rounded-xl font-mono text-xs font-semibold tabular-nums transition-colors disabled:opacity-40 ${
                       state.screenAwareness.captureIntervalSeconds === sec
-                        ? 'bg-white text-[#0A0B0E]'
-                        : 'bg-[#0A0B0E] text-[#9BA1AE] border border-white/[0.08] hover:text-white'
+                        ? 'bg-[var(--snap-text)] text-[var(--snap-canvas)]'
+                        : 'bg-[var(--snap-canvas)] text-[var(--snap-text-muted)] border border-[var(--snap-border)] hover:text-[var(--snap-text)]'
                     }`}
                   >
                     {sec}s
@@ -1053,30 +1083,30 @@ export function SettingsView({
             </div>
 
             {/* Sample Payload Preview */}
-            <div className="bg-[#0A0B0E] border border-white/[0.08] rounded-2xl p-4 space-y-2">
-              <p className="text-xs font-semibold text-[#FF7A54]">
+            <div className="bg-[var(--snap-canvas)] border border-[var(--snap-border)] rounded-2xl p-4 space-y-2">
+              <p className="text-xs font-semibold text-[var(--snap-accent)]">
                 What the AI receives on breach
               </p>
               <dl className="space-y-1.5 text-xs">
                 <div className="flex justify-between gap-2">
-                  <dt className="text-[#8E95A4]">Foreground App</dt>
-                  <dd className="font-mono text-white text-right truncate">
+                  <dt className="text-[var(--snap-text-muted)]">Foreground App</dt>
+                  <dd className="font-mono text-[var(--snap-text)] text-right truncate">
                     {state.screenAwareness.enabled && state.screenAwareness.readForegroundApp
-                      ? 'com.instagram.android'
+                      ? 'Auto-detected active app'
                       : 'Hidden'}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <dt className="text-[#8E95A4]">On-Screen Feed</dt>
-                  <dd className="text-white text-right truncate">
+                  <dt className="text-[var(--snap-text-muted)]">On-Screen Feed</dt>
+                  <dd className="text-[var(--snap-text)] text-right truncate">
                     {state.screenAwareness.enabled && state.screenAwareness.readScreenText
                       ? 'Creator, caption & audio track'
                       : 'Hidden'}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <dt className="text-[#8E95A4]">Vision Snapshot</dt>
-                  <dd className="text-white text-right">
+                  <dt className="text-[var(--snap-text-muted)]">Vision Snapshot</dt>
+                  <dd className="text-[var(--snap-text)] text-right">
                     {state.screenAwareness.enabled &&
                     state.screenAwareness.includeVisualSnapshot
                       ? 'Attached at lock'
@@ -1093,29 +1123,35 @@ export function SettingsView({
             className="titanium-card rounded-3xl p-6 sm:p-7 space-y-4"
           >
             <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-[#FF4D1C]/20 border border-[#FF4D1C]/25 flex items-center justify-center shrink-0">
-                <Smartphone className="w-5 h-5 text-[#FF4D1C]" aria-hidden="true" />
+              <div
+                className="w-10 h-10 rounded-2xl border flex items-center justify-center shrink-0"
+                style={{
+                  backgroundColor: 'var(--snap-accent-soft)',
+                  borderColor: 'var(--snap-accent-border)',
+                }}
+              >
+                <Smartphone className="w-5 h-5 text-[var(--snap-accent)]" aria-hidden="true" />
               </div>
               <div>
-                <h2 className="font-display text-lg font-bold text-white">
+                <h2 className="font-display text-lg font-bold text-[var(--snap-text)]">
                   Android APK Build & Sync
                 </h2>
-                <p className="text-xs text-[#9BA1AE] mt-0.5">
+                <p className="text-xs text-[var(--snap-text-muted)] mt-0.5">
                   Push this repo to GitHub to generate an installable Android APK automatically.
                 </p>
               </div>
             </div>
 
-            <div className="bg-[#0A0B0E] border border-white/[0.08] rounded-2xl p-4 space-y-2.5 text-xs">
-              <div className="flex items-center gap-2 font-semibold text-white">
-                <GitBranch className="w-4 h-4 text-[#FF7A54] shrink-0" aria-hidden="true" />
+            <div className="bg-[var(--snap-canvas)] border border-[var(--snap-border)] rounded-2xl p-4 space-y-2.5 text-xs">
+              <div className="flex items-center gap-2 font-semibold text-[var(--snap-text)]">
+                <GitBranch className="w-4 h-4 text-[var(--snap-accent)] shrink-0" aria-hidden="true" />
                 <span>GitHub Actions APK Pipeline Ready</span>
               </div>
-              <p className="text-[#9BA1AE] leading-relaxed">
-                Every push to <span className="font-mono text-white">main</span> runs{' '}
-                <span className="font-mono text-white">.github/workflows/build-apk.yml</span>,
+              <p className="text-[var(--snap-text-muted)] leading-relaxed">
+                Every push to <span className="font-mono text-[var(--snap-text)]">main</span> runs{' '}
+                <span className="font-mono text-[var(--snap-text)]">.github/workflows/build-apk.yml</span>,
                 packages SnapOut via Capacitor 7, and uploads{' '}
-                <span className="font-mono text-[#FFB224]">SnapOut-latest.apk</span> under
+                <span className="font-mono text-[var(--snap-accent)]">SnapOut-latest.apk</span> under
                 your repository’s Actions tab.
               </p>
             </div>
@@ -1123,7 +1159,7 @@ export function SettingsView({
             <div className="space-y-2 pt-1">
               <label
                 htmlFor="apk-backend-url"
-                className="text-xs font-semibold text-[#D1D5DF]"
+                className="text-xs font-semibold text-[var(--snap-text-secondary)]"
               >
                 Hosted API Server URL (Optional for standalone APK)
               </label>
@@ -1138,41 +1174,41 @@ export function SettingsView({
                     setBackendError(null);
                   }}
                   placeholder="https://your-snapout-server.run.app"
-                  className="flex-1 min-h-[44px] bg-[#0A0B0E] border border-white/[0.12] focus:border-[#FF4D1C] rounded-xl px-3.5 py-2 text-xs font-mono text-white placeholder:text-[#6B7280] focus:outline-none transition-colors"
+                  className="flex-1 min-h-[44px] bg-[var(--snap-canvas)] border border-[var(--snap-border-strong)] focus:border-[var(--snap-accent)] rounded-xl px-3.5 py-2 text-xs font-mono text-[var(--snap-text)] placeholder:text-[var(--snap-text-muted)] focus:outline-none transition-colors"
                 />
                 <motion.button
                   type="button"
                   whileTap={{ scale: 0.96 }}
                   onClick={handleSaveBackendUrl}
-                  className="min-h-[44px] px-4 rounded-xl bg-[#1A1D26] hover:bg-[#242836] border border-white/[0.1] text-xs font-semibold text-white whitespace-nowrap transition-colors"
+                  className="min-h-[44px] px-4 rounded-xl bg-[var(--snap-surface-alt)] hover:bg-[var(--snap-surface-hover)] border border-[var(--snap-border-strong)] text-xs font-semibold text-[var(--snap-text)] whitespace-nowrap transition-colors"
                 >
                   {backendSaved ? 'Saved' : 'Save'}
                 </motion.button>
               </div>
-              <p className="text-[11px] text-[#8E95A4]">
-                Your own AI and voice API keys (OpenRouter, Grok, OpenCode Zen, Google AI, Fish Audio, ElevenLabs) connect directly from the Android APK with no extra server required. Only set a server URL if you want to use built-in server keys.
+              <p className="text-[11px] text-[var(--snap-text-muted)]">
+                Your own AI and voice API keys connect directly from the Android APK with no extra server required.
               </p>
 
               {backendError && (
-                <p role="alert" className="text-xs text-[#FCA5A5]">
+                <p role="alert" className="text-xs text-rose-500 dark:text-rose-300">
                   {backendError}
                 </p>
               )}
             </div>
 
-            <div className="space-y-2 pt-3 border-t border-white/[0.08]">
+            <div className="space-y-2 pt-3 border-t border-[var(--snap-border)]">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-semibold text-[#D1D5DF]">
+                <p className="text-xs font-semibold text-[var(--snap-text-secondary)]">
                   Mobile Screen Auto-Fit
                 </p>
                 <span
                   data-testid="viewport-fit-label"
-                  className="font-mono text-[11px] text-[#8E95A4] tabular-nums"
+                  className="font-mono text-[11px] text-[var(--snap-text-muted)] tabular-nums"
                 >
                   {viewportMetrics.densityLabel}
                 </span>
               </div>
-              <div className="grid grid-cols-3 gap-2 p-1 bg-[#0A0B0E] border border-white/[0.08] rounded-xl">
+              <div className="grid grid-cols-3 gap-2 p-1 bg-[var(--snap-canvas)] border border-[var(--snap-border)] rounded-xl">
                 {(
                   [
                     { id: 'auto', label: 'Auto-Fit' },
@@ -1189,8 +1225,8 @@ export function SettingsView({
                       onClick={() => onUpdateDisplayFitMode(opt.id)}
                       className={`min-h-[38px] rounded-lg text-xs font-semibold transition-colors ${
                         active
-                          ? 'bg-white text-[#0A0B0E]'
-                          : 'text-[#9BA1AE] hover:text-white'
+                          ? 'bg-[var(--snap-text)] text-[var(--snap-canvas)]'
+                          : 'text-[var(--snap-text-muted)] hover:text-[var(--snap-text)]'
                       }`}
                     >
                       {opt.label}
@@ -1198,7 +1234,7 @@ export function SettingsView({
                   );
                 })}
               </div>
-              <p className="text-[11px] text-[#8E95A4]">
+              <p className="text-[11px] text-[var(--snap-text-muted)]">
                 Automatically scales typography, padding, and safe-area insets to match your Android phone screen dimensions.
               </p>
             </div>

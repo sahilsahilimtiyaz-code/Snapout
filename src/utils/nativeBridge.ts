@@ -1,4 +1,10 @@
-import type { AndroidStackPermissions, GuardianState } from '../types';
+import type {
+  AndroidStackPermissions,
+  DetectedAppCategory,
+  DetectedAppRecord,
+  GuardianState,
+} from '../types';
+import { resolveThemeTokens, type ThemePaletteTokens } from './themeEngine';
 
 export type PermissionKey = keyof AndroidStackPermissions;
 
@@ -85,11 +91,21 @@ interface CapacitorSnapOutPlugin {
   getLiveForegroundContext: () => Promise<{
     serviceConnected?: boolean;
     packageName?: string;
+    activeAppName?: string;
+    activeCategory?: string;
+    activeLimitMinutes?: number;
+    remainingSeconds?: number;
     activityClass?: string;
     visibleText?: string;
     sessionSeconds?: number;
+    detectedAppsJson?: string;
     todayUsageSecondsByPackage?: Record<string, number>;
   }>;
+  setNativeThemeColors?: (opts: {
+    statusBarColor: string;
+    navBarColor: string;
+    isLight: boolean;
+  }) => Promise<{ applied?: boolean }>;
   saveProviderSecrets?: (opts: { payload: string }) => Promise<{ saved?: boolean }>;
   loadProviderSecrets?: () => Promise<{ payload?: string }>;
   getClipboardText?: () => Promise<{ text?: string }>;
@@ -353,28 +369,91 @@ export async function requestAllRuntimePermissions(): Promise<{
   };
 }
 
-export async function readNativeLiveContext(): Promise<{
+export interface NativeLiveContext {
   serviceConnected: boolean;
   packageName: string;
+  activeAppName: string;
+  activeCategory: DetectedAppCategory;
+  activeLimitMinutes: number;
+  remainingSeconds: number;
   activityClass: string;
   visibleText: string;
   sessionSeconds: number;
+  detectedApps: DetectedAppRecord[];
   todayUsageSecondsByPackage: Record<string, number>;
-} | null> {
+}
+
+function normalizeDetectedCategory(raw?: string): DetectedAppCategory {
+  if (
+    raw === 'short-form' ||
+    raw === 'social' ||
+    raw === 'video' ||
+    raw === 'game' ||
+    raw === 'browser' ||
+    raw === 'general'
+  ) {
+    return raw;
+  }
+  return 'general';
+}
+
+export async function readNativeLiveContext(): Promise<NativeLiveContext | null> {
   const plugin = getNativePlugin();
   if (!plugin) return null;
   try {
     const res = await plugin.getLiveForegroundContext();
+    let detectedApps: DetectedAppRecord[] = [];
+    if (typeof res.detectedAppsJson === 'string' && res.detectedAppsJson.trim()) {
+      try {
+        const parsed = JSON.parse(res.detectedAppsJson) as unknown[];
+        if (Array.isArray(parsed)) {
+          detectedApps = parsed
+            .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+            .map((item) => ({
+              packageName: String(item.packageName ?? ''),
+              appName: String(item.appName ?? item.packageName ?? 'Active App'),
+              category: normalizeDetectedCategory(String(item.category ?? 'general')),
+              assignedLimitMinutes: Math.max(1, Number(item.assignedLimitMinutes ?? 10)),
+              sessionSeconds: Math.max(0, Number(item.sessionSeconds ?? 0)),
+              todaySeconds: Math.max(0, Number(item.todaySeconds ?? 0)),
+              lastSeenMs: Number(item.lastSeenMs ?? 0),
+            }))
+            .filter((item) => item.packageName.length > 0);
+        }
+      } catch {
+        detectedApps = [];
+      }
+    }
+
     return {
       serviceConnected: Boolean(res.serviceConnected),
       packageName: res.packageName ?? '',
+      activeAppName: res.activeAppName ?? '',
+      activeCategory: normalizeDetectedCategory(res.activeCategory),
+      activeLimitMinutes: Math.max(0, Number(res.activeLimitMinutes ?? 0)),
+      remainingSeconds: Math.max(0, Number(res.remainingSeconds ?? 0)),
       activityClass: res.activityClass ?? '',
       visibleText: res.visibleText ?? '',
       sessionSeconds: Number(res.sessionSeconds ?? 0),
+      detectedApps,
       todayUsageSecondsByPackage: res.todayUsageSecondsByPackage ?? {},
     };
   } catch {
     return null;
+  }
+}
+
+export async function setNativeThemeColors(tokens: ThemePaletteTokens): Promise<void> {
+  const plugin = getNativePlugin();
+  if (!plugin?.setNativeThemeColors) return;
+  try {
+    await plugin.setNativeThemeColors({
+      statusBarColor: tokens.canvas,
+      navBarColor: tokens.canvas,
+      isLight: tokens.mode === 'light',
+    });
+  } catch {
+    // Ignore native system bar theming errors
   }
 }
 
@@ -482,6 +561,7 @@ export async function speakNativeEngineVoice(opts: {
  * SnapOutAccessibilityService and SnapOutLockOverlayController on Android.
  */
 export function serializeNativeGuardianConfig(state: GuardianState): string {
+  const themeTokens = resolveThemeTokens(state.theme);
   return JSON.stringify({
     shieldArmed: state.shieldArmed,
     dailyBudgetMinutes: state.dailyBudgetMinutes,
@@ -490,6 +570,25 @@ export function serializeNativeGuardianConfig(state: GuardianState): string {
     challengeMode: state.challengeMode,
     autoSpeakVoice: state.autoSpeakVoice,
     fallbackToEngineVoice: state.fallbackToEngineVoice,
+    autoDetect: {
+      enabled: state.autoDetect.enabled,
+      timerStrategy: state.autoDetect.timerStrategy,
+      shortFormMinutes: Math.max(1, Math.round(state.autoDetect.shortFormMinutes)),
+      generalAppMinutes: Math.max(1, Math.round(state.autoDetect.generalAppMinutes)),
+      whitelistedPackages: state.autoDetect.whitelistedPackages ?? [],
+    },
+    theme: {
+      preset: themeTokens.id,
+      mode: themeTokens.mode,
+      canvas: themeTokens.canvas,
+      surface: themeTokens.surface,
+      surfaceAlt: themeTokens.surfaceAlt,
+      text: themeTokens.text,
+      textSecondary: themeTokens.textSecondary,
+      textMuted: themeTokens.textMuted,
+      accent: themeTokens.accent,
+      accentFg: themeTokens.accentFg,
+    },
     aiConfig: {
       provider: state.aiConfig.provider,
       model: state.aiConfig.model,

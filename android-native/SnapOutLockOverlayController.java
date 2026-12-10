@@ -154,6 +154,22 @@ public final class SnapOutLockOverlayController {
             final boolean autoSpeak = config.optBoolean("autoSpeakVoice", true);
             final boolean fallbackToEngine = config.optBoolean("fallbackToEngineVoice", true);
 
+            // Sync Theme Studio palette (supports all 12 themes including White Light Mode & Custom)
+            JSONObject themeObj = config.optJSONObject("theme");
+            final boolean isLightTheme = themeObj != null && "light".equalsIgnoreCase(themeObj.optString("mode", "dark"));
+            final int colCanvas = parseThemeColor(themeObj, "canvas", isLightTheme ? "#F5F7FA" : "#0A0B0E");
+            final int colSurface = parseThemeColor(themeObj, "surface", isLightTheme ? "#FFFFFF" : "#141720");
+            final int colSurfaceAlt = parseThemeColor(themeObj, "surfaceAlt", isLightTheme ? "#EEF2F6" : "#1A1E29");
+            final int colText = parseThemeColor(themeObj, "text", isLightTheme ? "#0F172A" : "#FFFFFF");
+            final int colTextSecondary = parseThemeColor(themeObj, "textSecondary", isLightTheme ? "#334155" : "#A3AAB8");
+            final int colTextMuted = parseThemeColor(themeObj, "textMuted", isLightTheme ? "#64748B" : "#8E95A4");
+            final int colAccent = parseThemeColor(themeObj, "accent", "#FF4D1C");
+            final int colAccentFg = parseThemeColor(themeObj, "accentFg", "#FFFFFF");
+            final int colBorder = isLightTheme ? Color.parseColor("#220F172A") : Color.parseColor("#26FFFFFF");
+            final int colInputBg = isLightTheme ? Color.parseColor("#F1F5F9") : Color.parseColor("#0A0B0E");
+            final int colRoastBorder = (colAccent & 0x00FFFFFF) | 0x66000000;
+            final int colRootBg = (colCanvas & 0x00FFFFFF) | 0xFA000000;
+
             // Root full-screen interceptor frame that swallows Back key presses
             final FrameLayout root = new FrameLayout(appContext) {
                 @Override
@@ -164,7 +180,7 @@ public final class SnapOutLockOverlayController {
                     return super.dispatchKeyEvent(event);
                 }
             };
-            root.setBackgroundColor(Color.parseColor("#FA07080C"));
+            root.setBackgroundColor(colRootBg);
             root.setClickable(true);
             root.setFocusable(true);
             root.setFocusableInTouchMode(true);
@@ -197,16 +213,16 @@ public final class SnapOutLockOverlayController {
 
             TextView badge = new TextView(appContext);
             badge.setText("LOCKED");
-            badge.setTextColor(Color.WHITE);
+            badge.setTextColor(colAccentFg);
             badge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
             badge.setTypeface(Typeface.DEFAULT_BOLD);
             badge.setPadding(dp(appContext, 10), dp(appContext, 5), dp(appContext, 10), dp(appContext, 5));
-            badge.setBackground(makeRoundedBg(Color.parseColor("#FF4D1C"), Color.parseColor("#FF7A54"), dp(appContext, 10)));
+            badge.setBackground(makeRoundedBg(colAccent, colAccent, dp(appContext, 10)));
             headerRow.addView(badge);
 
             TextView appTitle = new TextView(appContext);
             appTitle.setText("  " + appName + " Blocked");
-            appTitle.setTextColor(Color.WHITE);
+            appTitle.setTextColor(colText);
             appTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
             appTitle.setTypeface(Typeface.DEFAULT_BOLD);
             LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(
@@ -217,10 +233,10 @@ public final class SnapOutLockOverlayController {
             final Button speakBtn = new Button(appContext);
             speakBtn.setText("Mute");
             speakBtn.setAllCaps(false);
-            speakBtn.setTextColor(Color.WHITE);
+            speakBtn.setTextColor(colText);
             speakBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
             speakBtn.setPadding(dp(appContext, 14), dp(appContext, 8), dp(appContext, 14), dp(appContext, 8));
-            speakBtn.setBackground(makeRoundedBg(Color.parseColor("#1A1E29"), Color.parseColor("#33FFFFFF"), dp(appContext, 12)));
+            speakBtn.setBackground(makeRoundedBg(colSurfaceAlt, colBorder, dp(appContext, 12)));
             headerRow.addView(speakBtn);
 
             container.addView(headerRow, makeMarginLp(appContext, 0, 0, 0, 10));
@@ -232,7 +248,7 @@ public final class SnapOutLockOverlayController {
                             + "   •   Today: " + formatMinutesReadable(totalDailySeconds + sessionSeconds)
                             + "   •   SnapOut Guardian Active"
             );
-            statsLine.setTextColor(Color.parseColor("#A3AAB8"));
+            statsLine.setTextColor(colTextSecondary);
             statsLine.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
             container.addView(statsLine, makeMarginLp(appContext, 0, 0, 0, 18));
 
@@ -240,25 +256,25 @@ public final class SnapOutLockOverlayController {
             LinearLayout roastCard = new LinearLayout(appContext);
             roastCard.setOrientation(LinearLayout.VERTICAL);
             roastCard.setPadding(dp(appContext, 18), dp(appContext, 18), dp(appContext, 18), dp(appContext, 18));
-            roastCard.setBackground(makeRoundedBg(Color.parseColor("#141720"), Color.parseColor("#38FF4D1C"), dp(appContext, 18)));
+            roastCard.setBackground(makeRoundedBg(colSurface, colRoastBorder, dp(appContext, 18)));
 
             TextView personaHeader = new TextView(appContext);
             personaHeader.setText(personaDisplayName(personaId) + "  •  AI Voice Interrupt");
-            personaHeader.setTextColor(Color.parseColor("#FF7A54"));
+            personaHeader.setTextColor(colAccent);
             personaHeader.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
             personaHeader.setTypeface(Typeface.DEFAULT_BOLD);
             roastCard.addView(personaHeader, makeMarginLp(appContext, 0, 0, 0, 8));
 
             final TextView roastBody = new TextView(appContext);
             roastBody.setText("Analyzing your live screen time on " + appName + "...");
-            roastBody.setTextColor(Color.WHITE);
+            roastBody.setTextColor(colText);
             roastBody.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
             roastBody.setLineSpacing(dp(appContext, 4), 1.0f);
             roastCard.addView(roastBody);
 
             final TextView voiceStatus = new TextView(appContext);
             voiceStatus.setText("Preparing voice interrupt...");
-            voiceStatus.setTextColor(Color.parseColor("#8E95A4"));
+            voiceStatus.setTextColor(colTextMuted);
             voiceStatus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
             roastCard.addView(voiceStatus, makeMarginLp(appContext, 0, 10, 0, 0));
 
@@ -268,43 +284,47 @@ public final class SnapOutLockOverlayController {
             LinearLayout challengeCard = new LinearLayout(appContext);
             challengeCard.setOrientation(LinearLayout.VERTICAL);
             challengeCard.setPadding(dp(appContext, 18), dp(appContext, 18), dp(appContext, 18), dp(appContext, 18));
-            challengeCard.setBackground(makeRoundedBg(Color.parseColor("#12151D"), Color.parseColor("#22FFFFFF"), dp(appContext, 18)));
+            challengeCard.setBackground(makeRoundedBg(colSurface, colBorder, dp(appContext, 18)));
 
             final boolean usePhrase = "phrase".equalsIgnoreCase(challengeMode);
             final TextView challengeHeader = new TextView(appContext);
-            challengeHeader.setTextColor(Color.WHITE);
+            challengeHeader.setTextColor(colText);
             challengeHeader.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
             challengeHeader.setTypeface(Typeface.DEFAULT_BOLD);
             challengeCard.addView(challengeHeader, makeMarginLp(appContext, 0, 0, 0, 10));
 
             final TextView promptView = new TextView(appContext);
-            promptView.setTextColor(Color.WHITE);
-            promptView.setBackground(makeRoundedBg(Color.parseColor("#0A0B0E"), Color.parseColor("#1EFFFFFF"), dp(appContext, 12)));
+            promptView.setTextColor(colText);
+            promptView.setBackground(makeRoundedBg(colInputBg, colBorder, dp(appContext, 12)));
             promptView.setPadding(dp(appContext, 14), dp(appContext, 12), dp(appContext, 14), dp(appContext, 12));
             challengeCard.addView(promptView, makeMarginLp(appContext, 0, 0, 0, 12));
 
             final EditText answerInput = new EditText(appContext);
-            answerInput.setTextColor(Color.WHITE);
-            answerInput.setHintTextColor(Color.parseColor("#6B7280"));
+            answerInput.setTextColor(colText);
+            answerInput.setHintTextColor(colTextMuted);
             answerInput.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
             answerInput.setPadding(dp(appContext, 14), dp(appContext, 12), dp(appContext, 14), dp(appContext, 12));
-            answerInput.setBackground(makeRoundedBg(Color.parseColor("#0A0B0E"), Color.parseColor("#44FFFFFF"), dp(appContext, 12)));
+            answerInput.setBackground(makeRoundedBg(colInputBg, colBorder, dp(appContext, 12)));
             answerInput.setSingleLine(true);
             challengeCard.addView(answerInput, makeMarginLp(appContext, 0, 0, 0, 10));
 
             final TextView errorText = new TextView(appContext);
-            errorText.setTextColor(Color.parseColor("#FCA5A5"));
+            errorText.setTextColor(isLightTheme ? Color.parseColor("#DC2626") : Color.parseColor("#FCA5A5"));
             errorText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
             errorText.setVisibility(View.GONE);
             challengeCard.addView(errorText, makeMarginLp(appContext, 0, 0, 0, 8));
 
             final Button verifyBtn = new Button(appContext);
             verifyBtn.setAllCaps(false);
-            verifyBtn.setTextColor(Color.parseColor("#0A0B0E"));
+            verifyBtn.setTextColor(isLightTheme ? Color.WHITE : Color.parseColor("#0A0B0E"));
             verifyBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
             verifyBtn.setTypeface(Typeface.DEFAULT_BOLD);
             verifyBtn.setPadding(dp(appContext, 16), dp(appContext, 13), dp(appContext, 16), dp(appContext, 13));
-            verifyBtn.setBackground(makeRoundedBg(Color.WHITE, Color.WHITE, dp(appContext, 14)));
+            verifyBtn.setBackground(makeRoundedBg(
+                    isLightTheme ? Color.parseColor("#0F172A") : Color.WHITE,
+                    isLightTheme ? Color.parseColor("#0F172A") : Color.WHITE,
+                    dp(appContext, 14)
+            ));
             challengeCard.addView(verifyBtn, new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
@@ -396,11 +416,11 @@ public final class SnapOutLockOverlayController {
             Button closeAppBtn = new Button(appContext);
             closeAppBtn.setText("Close " + appName + " & Walk Away (+15m Streak)");
             closeAppBtn.setAllCaps(false);
-            closeAppBtn.setTextColor(Color.WHITE);
+            closeAppBtn.setTextColor(colAccentFg);
             closeAppBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
             closeAppBtn.setTypeface(Typeface.DEFAULT_BOLD);
             closeAppBtn.setPadding(dp(appContext, 18), dp(appContext, 15), dp(appContext, 18), dp(appContext, 15));
-            closeAppBtn.setBackground(makeRoundedBg(Color.parseColor("#FF4D1C"), Color.parseColor("#FF6A3D"), dp(appContext, 16)));
+            closeAppBtn.setBackground(makeRoundedBg(colAccent, colAccent, dp(appContext, 16)));
             closeAppBtn.setOnClickListener(v -> {
                 stopAllAudio(appContext);
                 removeOverlayOnMain(appContext);
@@ -1130,5 +1150,19 @@ public final class SnapOutLockOverlayController {
 
     private static int dp(Context ctx, int value) {
         return Math.round(value * ctx.getResources().getDisplayMetrics().density);
+    }
+
+    private static int parseThemeColor(JSONObject themeObj, String key, String fallbackHex) {
+        if (themeObj != null) {
+            String raw = themeObj.optString(key, "").trim();
+            if (!raw.isEmpty()) {
+                try {
+                    return Color.parseColor(raw);
+                } catch (Exception ignored) {
+                    // Fall through to fallback
+                }
+            }
+        }
+        return Color.parseColor(fallbackHex);
     }
 }

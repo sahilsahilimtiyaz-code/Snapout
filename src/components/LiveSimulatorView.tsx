@@ -847,37 +847,37 @@ export function LiveSimulatorView({
       <div className="lg:col-span-7 space-y-6">
         <div className="titanium-card rounded-3xl p-6 sm:p-7 space-y-5">
           <div className="space-y-1.5">
-            <p className="text-xs font-medium text-[#9BA1AE]">
+            <p className="text-xs font-medium text-[var(--snap-text-muted)]">
               Live Android Accessibility & Voice Test
             </p>
             <h1
-              className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-white"
+              className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--snap-text)]"
               style={{ textWrap: 'balance' }}
             >
-              Experience the 10-minute AI roast and app lock live.
+              Experience the AI roast and full-screen lock live.
             </h1>
-            <p className="text-sm text-[#9BA1AE] leading-relaxed">
+            <p className="text-sm text-[var(--snap-text-muted)] leading-relaxed">
               Swipe clips or cross{' '}
-              <span className="text-white font-semibold tabular-nums">
+              <span className="text-[var(--snap-text)] font-semibold tabular-nums">
                 {activeApp.limitMinutes}:00
               </span>
               . SnapOut reads what is on your screen, roasts you through{' '}
-              <span className="text-white font-semibold">{activeAiProvider.label}</span>, and
+              <span className="text-[var(--snap-text)] font-semibold">{activeAiProvider.label}</span>, and
               speaks out loud via{' '}
-              <span className="text-white font-semibold">{activeTtsProvider.label}</span>.
+              <span className="text-[var(--snap-text)] font-semibold">{activeTtsProvider.label}</span>.
             </p>
           </div>
 
           {!state.shieldArmed && (
-            <div className="p-4 rounded-2xl bg-[#241B14] border border-[#F59E0B]/35 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5 text-sm text-[#FDE68A]">
+            <div className="p-4 rounded-2xl bg-amber-500/12 border border-amber-500/35 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 text-sm text-amber-700 dark:text-amber-200">
                 <ShieldAlert className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>Shield is currently paused. Arm it to auto-lock on breach.</span>
               </div>
               <button
                 type="button"
                 onClick={onArmShield}
-                className="min-h-[40px] px-4 rounded-xl bg-[#FF4D1C] text-white text-xs font-semibold whitespace-nowrap"
+                className="min-h-[40px] px-4 rounded-xl bg-[var(--snap-accent)] text-[var(--snap-accent-fg)] text-xs font-semibold whitespace-nowrap"
               >
                 Arm Shield Now
               </button>
@@ -887,16 +887,16 @@ export function LiveSimulatorView({
           {graceBanner && (
             <div
               role="status"
-              className="p-3.5 rounded-2xl bg-[#161B24] border border-white/[0.1] text-xs text-[#E4E7EE] flex items-center gap-2"
+              className="p-3.5 rounded-2xl bg-[var(--snap-surface-alt)] border border-[var(--snap-border-strong)] text-xs text-[var(--snap-text-secondary)] flex items-center gap-2"
             >
-              <ShieldCheck className="w-4 h-4 text-[#4ADE80] shrink-0" aria-hidden="true" />
+              <ShieldCheck className="w-4 h-4 text-emerald-500 dark:text-emerald-400 shrink-0" aria-hidden="true" />
               <span>{graceBanner}</span>
             </div>
           )}
 
           {/* Target Feed Selector */}
           <div className="space-y-2">
-            <p className="text-xs font-medium text-[#8E95A4]">Target Short-Form App</p>
+            <p className="text-xs font-medium text-[var(--snap-text-muted)]">Target Short-Form App</p>
             <div className="flex flex-wrap gap-2">
               {state.apps.slice(0, 3).map((app) => {
                 const selected = app.id === activeApp.id;
@@ -911,8 +911,8 @@ export function LiveSimulatorView({
                     }}
                     className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap disabled:opacity-40 ${
                       selected
-                        ? 'bg-white text-[#0A0B0E]'
-                        : 'bg-[#1A1D26] text-[#CBD0DB] hover:text-white border border-white/[0.08]'
+                        ? 'bg-[var(--snap-text)] text-[var(--snap-canvas)]'
+                        : 'bg-[var(--snap-surface-alt)] text-[var(--snap-text-secondary)] hover:text-[var(--snap-text)] border border-[var(--snap-border)]'
                     }`}
                   >
                     {app.name} ({app.limitMinutes}m)
@@ -925,16 +925,16 @@ export function LiveSimulatorView({
           {/* Live Threshold Progress Bar */}
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs tabular-nums">
-              <span className="text-[#9BA1AE]">Time until voice interrupt & lock</span>
-              <span className="font-mono font-semibold text-white">
+              <span className="text-[var(--snap-text-muted)]">Time until voice interrupt & lock</span>
+              <span className="font-mono font-semibold text-[var(--snap-text)]">
                 {isLocked
                   ? 'BREACHED · LOCKED'
                   : `${formatDuration(remainingToLock)} remaining`}
               </span>
             </div>
-            <div className="h-2.5 rounded-full bg-[#1C202B] overflow-hidden">
+            <div className="h-2.5 rounded-full bg-[var(--snap-surface-alt)] overflow-hidden">
               <div
-                className="h-full bg-gradient-to-r from-[#FF4D1C] to-[#FFB224] transition-all duration-300"
+                className="h-full bg-[var(--snap-accent)] transition-all duration-300"
                 style={{
                   width: `${Math.min(100, (sessionSeconds / thresholdSeconds) * 100)}%`,
                 }}
@@ -950,7 +950,8 @@ export function LiveSimulatorView({
               onClick={handleTriggerNow}
               disabled={isLocked}
               data-testid="trigger-lock-now-btn"
-              className="min-h-[48px] px-4 py-3 rounded-2xl bg-[#FF4D1C] hover:bg-[#FF5E33] disabled:opacity-45 text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors shadow-[0_8px_22px_-6px_rgba(255,77,28,0.65)]"
+              className="min-h-[48px] px-4 py-3 rounded-2xl bg-[var(--snap-accent)] hover:bg-[var(--snap-accent-hover)] disabled:opacity-45 text-[var(--snap-accent-fg)] text-sm font-bold flex items-center justify-center gap-2 transition-colors"
+              style={{ boxShadow: '0 8px 22px -6px var(--snap-accent-glow)' }}
             >
               <Zap className="w-4 h-4" aria-hidden="true" />
               <span>Trigger Full-Screen Lock Now</span>
@@ -962,9 +963,10 @@ export function LiveSimulatorView({
               onClick={() => void handleArmRealAppLock()}
               disabled={isLocked}
               data-testid="arm-real-app-lock-btn"
-              className="min-h-[48px] px-4 py-3 rounded-2xl bg-[#1A1D26] hover:bg-[#232734] border border-[#FF4D1C]/35 disabled:opacity-45 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
+              className="min-h-[48px] px-4 py-3 rounded-2xl bg-[var(--snap-surface-alt)] hover:bg-[var(--snap-surface-hover)] border disabled:opacity-45 text-[var(--snap-text)] text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
+              style={{ borderColor: 'var(--snap-accent-border)' }}
             >
-              <ShieldAlert className="w-4 h-4 text-[#FF7A54]" aria-hidden="true" />
+              <ShieldAlert className="w-4 h-4 text-[var(--snap-accent)]" aria-hidden="true" />
               <span>Arm 5s Lock Over Real {activeApp.feedType}</span>
             </motion.button>
 
@@ -973,9 +975,9 @@ export function LiveSimulatorView({
               whileTap={{ scale: 0.97 }}
               onClick={handleJumpNearLimit}
               disabled={isLocked}
-              className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#161922] hover:bg-[#1E222E] border border-white/[0.08] disabled:opacity-45 text-[#D1D5DF] text-xs font-semibold flex items-center justify-center gap-2 transition-colors"
+              className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[var(--snap-canvas)] hover:bg-[var(--snap-surface-alt)] border border-[var(--snap-border)] disabled:opacity-45 text-[var(--snap-text-secondary)] text-xs font-semibold flex items-center justify-center gap-2 transition-colors"
             >
-              <Clock className="w-4 h-4 text-[#FF7A54]" aria-hidden="true" />
+              <Clock className="w-4 h-4 text-[var(--snap-accent)]" aria-hidden="true" />
               <span>
                 Jump to {formatDuration(Math.max(0, thresholdSeconds - 5))} (5s left)
               </span>
@@ -985,9 +987,9 @@ export function LiveSimulatorView({
               <button
                 type="button"
                 onClick={() => void handleTriggerNativeSystemOverlay()}
-                className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#161922] hover:bg-[#1E222E] border border-white/[0.08] text-[#D1D5DF] text-xs font-semibold flex items-center justify-center gap-2 transition-colors"
+                className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[var(--snap-canvas)] hover:bg-[var(--snap-surface-alt)] border border-[var(--snap-border)] text-[var(--snap-text-secondary)] text-xs font-semibold flex items-center justify-center gap-2 transition-colors"
               >
-                <Zap className="w-4 h-4 text-[#FF7A54]" aria-hidden="true" />
+                <Zap className="w-4 h-4 text-[var(--snap-accent)]" aria-hidden="true" />
                 <span>Test Android System Overlay</span>
               </button>
             ) : (
@@ -995,7 +997,7 @@ export function LiveSimulatorView({
                 type="button"
                 onClick={handleFastForward}
                 disabled={isLocked}
-                className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#161922] hover:bg-[#1E222E] border border-white/[0.08] disabled:opacity-45 text-[#D1D5DF] text-xs font-semibold flex items-center justify-center gap-2 transition-colors"
+                className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[var(--snap-canvas)] hover:bg-[var(--snap-surface-alt)] border border-[var(--snap-border)] disabled:opacity-45 text-[var(--snap-text-secondary)] text-xs font-semibold flex items-center justify-center gap-2 transition-colors"
               >
                 <FastForward className="w-4 h-4" aria-hidden="true" />
                 <span>Fast-Forward +2 Min</span>
@@ -1005,7 +1007,7 @@ export function LiveSimulatorView({
             <button
               type="button"
               onClick={handleResetSession}
-              className="sm:col-span-2 min-h-[42px] px-4 py-2 rounded-xl bg-[#12151D] hover:bg-[#1A1E29] border border-white/[0.07] text-[#9BA1AE] hover:text-white text-xs font-semibold flex items-center justify-center gap-2 transition-colors"
+              className="sm:col-span-2 min-h-[42px] px-4 py-2 rounded-xl bg-[var(--snap-canvas)] hover:bg-[var(--snap-surface-alt)] border border-[var(--snap-border)] text-[var(--snap-text-muted)] hover:text-[var(--snap-text)] text-xs font-semibold flex items-center justify-center gap-2 transition-colors"
             >
               <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Reset Session Timer</span>
@@ -1020,14 +1022,20 @@ export function LiveSimulatorView({
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-[#FF4D1C]/20 border border-[#FF4D1C]/25 flex items-center justify-center shrink-0">
-                <ScanEye className="w-4 h-4 text-[#FF4D1C]" aria-hidden="true" />
+              <div
+                className="w-9 h-9 rounded-xl border flex items-center justify-center shrink-0"
+                style={{
+                  backgroundColor: 'var(--snap-accent-soft)',
+                  borderColor: 'var(--snap-accent-border)',
+                }}
+              >
+                <ScanEye className="w-4 h-4 text-[var(--snap-accent)]" aria-hidden="true" />
               </div>
               <div>
-                <h2 className="font-display text-base font-bold text-white">
+                <h2 className="font-display text-base font-bold text-[var(--snap-text)]">
                   What the AI Sees Right Now
                 </h2>
-                <p className="text-xs text-[#9BA1AE]">
+                <p className="text-xs text-[var(--snap-text-muted)]">
                   {state.screenAwareness.enabled
                     ? 'Android Accessibility & visual context stream active'
                     : 'Screen awareness paused in Settings'}
@@ -1039,16 +1047,16 @@ export function LiveSimulatorView({
               <button
                 type="button"
                 onClick={() => void handleCaptureRealScreen()}
-                className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[#1A1D26] hover:bg-[#232735] border border-white/[0.1] text-xs font-semibold text-white inline-flex items-center gap-1.5 transition-colors"
+                className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[var(--snap-surface-alt)] hover:bg-[var(--snap-surface-hover)] border border-[var(--snap-border-strong)] text-xs font-semibold text-[var(--snap-text)] inline-flex items-center gap-1.5 transition-colors"
               >
-                <Camera className="w-3.5 h-3.5 text-[#FF7A54]" aria-hidden="true" />
+                <Camera className="w-3.5 h-3.5 text-[var(--snap-accent)]" aria-hidden="true" />
                 <span>Snap Real Screen</span>
               </button>
               <button
                 type="button"
                 onClick={onOpenSettings}
                 aria-label="Configure AI and Voice Providers"
-                className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[#161922] hover:bg-[#1F2330] border border-white/[0.08] text-xs font-medium text-[#CBD0DB] inline-flex items-center gap-1.5 transition-colors"
+                className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[var(--snap-canvas)] hover:bg-[var(--snap-surface-alt)] border border-[var(--snap-border)] text-xs font-medium text-[var(--snap-text-secondary)] inline-flex items-center gap-1.5 transition-colors"
               >
                 <Settings className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Providers</span>
@@ -1058,38 +1066,38 @@ export function LiveSimulatorView({
 
           <div
             data-testid="live-screen-context-card"
-            className="bg-[#0A0B0E] border border-white/[0.08] rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs"
+            className="bg-[var(--snap-canvas)] border border-[var(--snap-border)] rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs"
           >
             <div>
-              <p className="text-[#8E95A4]">Foreground App & Activity</p>
-              <p className="text-white font-semibold mt-0.5">
+              <p className="text-[var(--snap-text-muted)]">Foreground App & Activity</p>
+              <p className="text-[var(--snap-text)] font-semibold mt-0.5">
                 {livePhoneContext.appName} · {livePhoneContext.activityScreen}
               </p>
-              <p className="font-mono text-[11px] text-[#8E95A4] mt-0.5">
+              <p className="font-mono text-[11px] text-[var(--snap-text-muted)] mt-0.5">
                 {livePhoneContext.packageName}
               </p>
             </div>
 
             <div>
-              <p className="text-[#8E95A4]">Detected On-Screen Content</p>
-              <p className="text-white font-semibold mt-0.5">
+              <p className="text-[var(--snap-text-muted)]">Detected On-Screen Content</p>
+              <p className="text-[var(--snap-text)] font-semibold mt-0.5">
                 {currentReel.creator} ({currentReel.handle})
               </p>
-              <p className="text-[#CBD0DB] mt-0.5 line-clamp-1">
+              <p className="text-[var(--snap-text-secondary)] mt-0.5 line-clamp-1">
                 {currentReel.caption}
               </p>
             </div>
 
             <div>
-              <p className="text-[#8E95A4]">Active AI Brain</p>
-              <p className="text-white font-semibold mt-0.5">
+              <p className="text-[var(--snap-text-muted)]">Active AI Brain</p>
+              <p className="text-[var(--snap-text)] font-semibold mt-0.5">
                 {activeAiProvider.label} · {state.aiConfig.model}
               </p>
             </div>
 
             <div>
-              <p className="text-[#8E95A4]">Active Voice Stack</p>
-              <p className="text-white font-semibold mt-0.5">
+              <p className="text-[var(--snap-text-muted)]">Active Voice Stack</p>
+              <p className="text-[var(--snap-text)] font-semibold mt-0.5">
                 {activeTtsProvider.label}
                 {state.ttsConfig.voiceId
                   ? ` · ${state.ttsConfig.voiceId.slice(0, 12)}`
@@ -1099,7 +1107,7 @@ export function LiveSimulatorView({
           </div>
 
           {captureNote && (
-            <p className="text-xs text-[#9BA1AE]" role="status">
+            <p className="text-xs text-[var(--snap-text-muted)]" role="status">
               {captureNote}
             </p>
           )}

@@ -64,22 +64,14 @@ export function LockScreenOverlay({
   onWalkAway,
   onUnlockSuccess,
 }: LockScreenOverlayProps) {
-  // Math state
   const [mathIndex, setMathIndex] = useState(0);
   const [mathInput, setMathInput] = useState('');
-
-  // Focus phrase state
   const [phraseInput, setPhraseInput] = useState('');
-
-  // Memory pattern state
   const [memoryEntered, setMemoryEntered] = useState<number[]>([]);
   const [activeFlashTile, setActiveFlashTile] = useState<number | null>(null);
   const [isShowingPattern, setIsShowingPattern] = useState(false);
-
-  // Shared validation error message
   const [challengeError, setChallengeError] = useState<string | null>(null);
 
-  // Lock background page scroll while full-screen lock is active
   useEffect(() => {
     const prevOverflow = document.body.style.overflow;
     const prevOverscroll = document.body.style.overscrollBehavior;
@@ -183,7 +175,7 @@ export function LockScreenOverlay({
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-      className="fixed inset-0 z-[120] w-screen h-[100dvh] bg-[#07080C] text-white overflow-y-auto overscroll-none"
+      className="fixed inset-0 z-[120] w-screen h-[100dvh] bg-[var(--snap-canvas)] text-[var(--snap-text)] overflow-y-auto overscroll-none"
       style={{
         paddingTop: 'max(1.25rem, env(safe-area-inset-top, 0px))',
         paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom, 0px))',
@@ -192,7 +184,11 @@ export function LockScreenOverlay({
       {/* Subtle Top Alert Glow */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 top-0 h-64 bg-gradient-to-b from-[#FF4D1C]/20 via-[#FF4D1C]/6 to-transparent"
+        className="pointer-events-none fixed inset-x-0 top-0 h-56"
+        style={{
+          background:
+            'linear-gradient(180deg, var(--snap-accent-soft) 0%, transparent 100%)',
+        }}
       />
 
       <div className="relative z-10 min-h-full w-full max-w-lg mx-auto px-5 py-4 flex flex-col justify-between gap-6">
@@ -200,16 +196,22 @@ export function LockScreenOverlay({
         <div className="space-y-5">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-11 h-11 rounded-2xl bg-[#FF4D1C]/20 border border-[#FF4D1C]/45 flex items-center justify-center shrink-0 shadow-[0_0_24px_rgba(255,77,28,0.28)]">
-                <Lock className="w-5 h-5 text-[#FF4D1C]" aria-hidden="true" />
+              <div
+                className="w-11 h-11 rounded-2xl border flex items-center justify-center shrink-0"
+                style={{
+                  backgroundColor: 'var(--snap-accent-soft)',
+                  borderColor: 'var(--snap-accent-border)',
+                }}
+              >
+                <Lock className="w-5 h-5 text-[var(--snap-accent)]" aria-hidden="true" />
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-md bg-[#FF4D1C] text-white">
+                  <span className="text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-md bg-[var(--snap-accent)] text-[var(--snap-accent-fg)]">
                     Screen Locked
                   </span>
                 </div>
-                <h2 className="font-display text-base sm:text-xl font-extrabold tracking-tight text-white truncate mt-1">
+                <h2 className="font-display text-base sm:text-xl font-extrabold tracking-tight text-[var(--snap-text)] truncate mt-1">
                   {appName}
                 </h2>
               </div>
@@ -221,45 +223,48 @@ export function LockScreenOverlay({
               onClick={isSpeaking ? onStopVoice : onReplayVoice}
               disabled={voiceLoading || (!hasAudio && !roastText)}
               aria-label={isSpeaking ? 'Mute AI roast voice' : 'Play AI roast voice'}
-              className="min-h-[44px] min-w-[44px] px-3.5 rounded-xl bg-[#161923] border border-white/[0.12] text-white text-xs font-semibold flex items-center gap-1.5 hover:bg-[#222633] disabled:opacity-40 transition-colors shrink-0"
+              className="min-h-[44px] min-w-[44px] px-3.5 rounded-xl bg-[var(--snap-surface-alt)] border border-[var(--snap-border-strong)] text-[var(--snap-text)] text-xs font-semibold flex items-center gap-1.5 hover:bg-[var(--snap-surface-hover)] disabled:opacity-40 transition-colors shrink-0"
             >
               {isSpeaking ? (
-                <VolumeX className="w-4 h-4 text-[#FF4D1C]" aria-hidden="true" />
+                <VolumeX className="w-4 h-4 text-[var(--snap-accent)]" aria-hidden="true" />
               ) : (
-                <Volume2 className="w-4 h-4 text-[#FF4D1C]" aria-hidden="true" />
+                <Volume2 className="w-4 h-4 text-[var(--snap-accent)]" aria-hidden="true" />
               )}
               <span>{voiceLoading ? 'Voice...' : isSpeaking ? 'Mute' : 'Speak'}</span>
             </motion.button>
           </div>
 
           {/* Live Screen Time Telemetry Bar */}
-          <div className="grid grid-cols-3 gap-2.5 bg-[#10131B] border border-white/[0.08] rounded-2xl p-3 text-center">
+          <div className="grid grid-cols-3 gap-2.5 bg-[var(--snap-surface)] border border-[var(--snap-border)] rounded-2xl p-3 text-center">
             <div>
-              <p className="text-[11px] text-[#8E95A4]">Session</p>
-              <p className="font-mono text-sm sm:text-base font-bold text-[#FF7A54] tabular-nums mt-0.5">
+              <p className="text-[11px] text-[var(--snap-text-muted)]">Session</p>
+              <p className="font-mono text-sm sm:text-base font-bold text-[var(--snap-accent)] tabular-nums mt-0.5">
                 {formatDuration(sessionSeconds)}
               </p>
             </div>
-            <div className="border-x border-white/[0.08]">
-              <p className="text-[11px] text-[#8E95A4]">Clips Watched</p>
-              <p className="font-mono text-sm sm:text-base font-bold text-white tabular-nums mt-0.5">
+            <div className="border-x border-[var(--snap-border)]">
+              <p className="text-[11px] text-[var(--snap-text-muted)]">Clips Watched</p>
+              <p className="font-mono text-sm sm:text-base font-bold text-[var(--snap-text)] tabular-nums mt-0.5">
                 {reelsWatched}
               </p>
             </div>
             <div>
-              <p className="text-[11px] text-[#8E95A4]">Today Total</p>
-              <p className="font-mono text-sm sm:text-base font-bold text-white tabular-nums mt-0.5">
+              <p className="text-[11px] text-[var(--snap-text-muted)]">Today Total</p>
+              <p className="font-mono text-sm sm:text-base font-bold text-[var(--snap-text)] tabular-nums mt-0.5">
                 {formatMinutesReadable(totalDailySeconds + sessionSeconds)}
               </p>
             </div>
           </div>
 
           {/* Live AI Roast Transcript & Waveform */}
-          <div className="bg-[#131620] border border-[#FF4D1C]/25 rounded-2xl p-5 space-y-3 shadow-[0_12px_36px_-16px_rgba(0,0,0,0.8)]">
+          <div
+            className="bg-[var(--snap-surface)] border rounded-2xl p-5 space-y-3"
+            style={{ borderColor: 'var(--snap-accent-border)' }}
+          >
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <ShieldAlert className="w-4 h-4 text-[#FF4D1C]" aria-hidden="true" />
-                <p className="text-xs font-semibold text-[#FF7A54]">
+                <ShieldAlert className="w-4 h-4 text-[var(--snap-accent)]" aria-hidden="true" />
+                <p className="text-xs font-semibold text-[var(--snap-accent)]">
                   {persona.name} · Voice Interrupt
                 </p>
               </div>
@@ -267,7 +272,7 @@ export function LockScreenOverlay({
                 {[0, 1, 2, 3, 4, 5].map((bar) => (
                   <span
                     key={bar}
-                    className={`w-1 rounded-full bg-[#FF4D1C] ${
+                    className={`w-1 rounded-full bg-[var(--snap-accent)] ${
                       isSpeaking ? 'voice-bar h-4' : 'h-1.5 opacity-40'
                     }`}
                     style={
@@ -282,15 +287,15 @@ export function LockScreenOverlay({
 
             {roastLoading ? (
               <div className="space-y-2.5 py-1" aria-live="polite">
-                <div className="h-3.5 bg-white/[0.08] rounded w-11/12 animate-pulse" />
-                <div className="h-3.5 bg-white/[0.08] rounded w-4/5 animate-pulse" />
-                <p className="text-xs text-[#8E95A4]">
+                <div className="h-3.5 bg-[var(--snap-surface-alt)] rounded w-11/12 animate-pulse" />
+                <div className="h-3.5 bg-[var(--snap-surface-alt)] rounded w-4/5 animate-pulse" />
+                <p className="text-xs text-[var(--snap-text-muted)]">
                   Analyzing your live screen time for a custom roast...
                 </p>
               </div>
             ) : roastError ? (
               <div className="space-y-3" role="alert">
-                <div className="flex items-start gap-2 text-xs text-[#FCA5A5]">
+                <div className="flex items-start gap-2 text-xs text-rose-500 dark:text-rose-300">
                   <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
                   <span>{roastError}</span>
                 </div>
@@ -298,7 +303,7 @@ export function LockScreenOverlay({
                   <button
                     type="button"
                     onClick={onRetryRoast}
-                    className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] text-xs font-medium text-white inline-flex items-center gap-1.5 transition-colors"
+                    className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-[var(--snap-surface-alt)] hover:bg-[var(--snap-surface-hover)] border border-[var(--snap-border)] text-xs font-medium text-[var(--snap-text)] inline-flex items-center gap-1.5 transition-colors"
                   >
                     <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Retry AI Roast</span>
@@ -307,7 +312,7 @@ export function LockScreenOverlay({
                     <button
                       type="button"
                       onClick={onOpenSettings}
-                      className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-[#1A1D26] border border-white/[0.1] hover:bg-[#232735] text-xs font-medium text-[#CBD0DB] hover:text-white inline-flex items-center gap-1.5 transition-colors"
+                      className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-[var(--snap-surface-alt)] border border-[var(--snap-border)] hover:bg-[var(--snap-surface-hover)] text-xs font-medium text-[var(--snap-text-secondary)] hover:text-[var(--snap-text)] inline-flex items-center gap-1.5 transition-colors"
                     >
                       <Settings className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>Open Settings</span>
@@ -318,29 +323,29 @@ export function LockScreenOverlay({
             ) : (
               <p
                 data-testid="roast-transcript"
-                className="text-base sm:text-lg leading-relaxed text-white font-medium"
+                className="text-base sm:text-lg leading-relaxed text-[var(--snap-text)] font-medium"
               >
                 “{roastText}”
               </p>
             )}
 
             {voiceError && !roastError && (
-              <p className="text-xs text-[#FBBF24]" role="status">
+              <p className="text-xs text-amber-600 dark:text-amber-400" role="status">
                 Audio note: {voiceError}
               </p>
             )}
           </div>
 
           {/* Unlock Challenge Section */}
-          <div className="bg-[#11141C] border border-white/[0.1] rounded-2xl p-5 space-y-3.5">
+          <div className="bg-[var(--snap-surface)] border border-[var(--snap-border-strong)] rounded-2xl p-5 space-y-3.5">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="font-display text-sm sm:text-base font-bold text-white">
+              <h3 className="font-display text-sm sm:text-base font-bold text-[var(--snap-text)]">
                 {challenge.type === 'math' && 'Solve 3 Math Checks to Unlock'}
                 {challenge.type === 'phrase' && 'Type Focus Pledge to Unlock'}
                 {challenge.type === 'memory' && 'Repeat 4-Tile Pattern to Unlock'}
               </h3>
               {challenge.type === 'math' && challenge.mathProblems && (
-                <span className="font-mono text-xs text-[#9BA1AE] tabular-nums">
+                <span className="font-mono text-xs text-[var(--snap-text-muted)] tabular-nums">
                   {mathIndex + 1} / {challenge.mathProblems.length}
                 </span>
               )}
@@ -349,7 +354,7 @@ export function LockScreenOverlay({
                   type="button"
                   onClick={playMemorySequence}
                   disabled={isShowingPattern}
-                  className="text-xs font-medium text-[#FF7A54] hover:text-white inline-flex items-center gap-1 disabled:opacity-40"
+                  className="text-xs font-medium text-[var(--snap-accent)] hover:underline inline-flex items-center gap-1 disabled:opacity-40"
                 >
                   <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Replay</span>
@@ -359,8 +364,8 @@ export function LockScreenOverlay({
 
             {challenge.type === 'math' && currentMath && (
               <form onSubmit={handleMathSubmit} className="space-y-3">
-                <div className="flex items-center justify-between gap-3 bg-[#090B10] border border-white/[0.1] rounded-xl px-4 py-3.5">
-                  <span className="font-mono text-2xl font-bold text-white tabular-nums">
+                <div className="flex items-center justify-between gap-3 bg-[var(--snap-canvas)] border border-[var(--snap-border)] rounded-xl px-4 py-3.5">
+                  <span className="font-mono text-2xl font-bold text-[var(--snap-text)] tabular-nums">
                     {currentMath.prompt} =
                   </span>
                   <label htmlFor="math-unlock-input" className="sr-only">
@@ -377,14 +382,14 @@ export function LockScreenOverlay({
                       if (challengeError) setChallengeError(null);
                     }}
                     placeholder="?"
-                    className="w-28 bg-[#181B25] border border-white/[0.16] focus:border-[#FF4D1C] rounded-xl px-3 py-2.5 text-right font-mono text-xl font-bold text-white focus:outline-none tabular-nums"
+                    className="w-28 bg-[var(--snap-surface-alt)] border border-[var(--snap-border-strong)] focus:border-[var(--snap-accent)] rounded-xl px-3 py-2.5 text-right font-mono text-xl font-bold text-[var(--snap-text)] focus:outline-none tabular-nums"
                   />
                 </div>
 
                 <motion.button
                   type="submit"
                   whileTap={{ scale: 0.98 }}
-                  className="w-full min-h-[48px] rounded-xl bg-white text-[#0A0B0E] hover:bg-[#E5E7EB] text-sm font-bold transition-colors"
+                  className="w-full min-h-[48px] rounded-xl bg-[var(--snap-text)] text-[var(--snap-canvas)] hover:opacity-90 text-sm font-bold transition-opacity"
                 >
                   {mathIndex + 1 === (challenge.mathProblems?.length ?? 3)
                     ? 'Verify & Unlock App'
@@ -395,7 +400,7 @@ export function LockScreenOverlay({
 
             {challenge.type === 'phrase' && challenge.targetPhrase && (
               <form onSubmit={handlePhraseSubmit} className="space-y-3">
-                <p className="text-sm text-[#CBD0DB] bg-[#090B10] border border-white/[0.08] rounded-xl px-4 py-3 select-none">
+                <p className="text-sm text-[var(--snap-text-secondary)] bg-[var(--snap-canvas)] border border-[var(--snap-border)] rounded-xl px-4 py-3 select-none">
                   {challenge.targetPhrase}
                 </p>
                 <label htmlFor="phrase-unlock-input" className="sr-only">
@@ -411,12 +416,12 @@ export function LockScreenOverlay({
                     if (challengeError) setChallengeError(null);
                   }}
                   placeholder="Type the pledge above..."
-                  className="w-full min-h-[48px] bg-[#090B10] border border-white/[0.14] focus:border-[#FF4D1C] rounded-xl px-4 py-3 text-sm text-white placeholder:text-[#6B7280] focus:outline-none"
+                  className="w-full min-h-[48px] bg-[var(--snap-canvas)] border border-[var(--snap-border-strong)] focus:border-[var(--snap-accent)] rounded-xl px-4 py-3 text-sm text-[var(--snap-text)] placeholder:text-[var(--snap-text-muted)] focus:outline-none"
                 />
                 <motion.button
                   type="submit"
                   whileTap={{ scale: 0.98 }}
-                  className="w-full min-h-[48px] rounded-xl bg-white text-[#0A0B0E] hover:bg-[#E5E7EB] text-sm font-bold transition-colors"
+                  className="w-full min-h-[48px] rounded-xl bg-[var(--snap-text)] text-[var(--snap-canvas)] hover:opacity-90 text-sm font-bold transition-opacity"
                 >
                   Verify Pledge & Unlock
                 </motion.button>
@@ -425,7 +430,7 @@ export function LockScreenOverlay({
 
             {challenge.type === 'memory' && challenge.memorySequence && (
               <div className="space-y-3">
-                <p className="text-xs text-[#9BA1AE] tabular-nums">
+                <p className="text-xs text-[var(--snap-text-muted)] tabular-nums">
                   {isShowingPattern
                     ? 'Watch the highlighted tiles...'
                     : `Tap tiles in order (${memoryEntered.length} of ${challenge.memorySequence.length})`}
@@ -443,10 +448,10 @@ export function LockScreenOverlay({
                         onClick={() => handleMemoryTileClick(tile)}
                         className={`h-14 rounded-xl border font-mono text-base font-bold transition-all ${
                           isFlashing
-                            ? 'bg-[#FF4D1C] border-[#FF7A54] text-white scale-[0.97]'
+                            ? 'bg-[var(--snap-accent)] border-[var(--snap-accent)] text-[var(--snap-accent-fg)] scale-[0.97]'
                             : isPicked
-                              ? 'bg-[#22C55E]/25 border-[#4ADE80]/50 text-[#86EFAC]'
-                              : 'bg-[#090B10] border-white/[0.12] text-[#8E95A4] hover:border-white/30'
+                              ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-600 dark:text-emerald-300'
+                              : 'bg-[var(--snap-canvas)] border-[var(--snap-border-strong)] text-[var(--snap-text-muted)] hover:border-[var(--snap-accent)]'
                         }`}
                       >
                         {tile + 1}
@@ -458,7 +463,7 @@ export function LockScreenOverlay({
             )}
 
             {challengeError && (
-              <p className="text-xs text-[#FCA5A5] font-medium" role="alert">
+              <p className="text-xs text-rose-500 dark:text-rose-300 font-medium" role="alert">
                 {challengeError}
               </p>
             )}
@@ -471,7 +476,8 @@ export function LockScreenOverlay({
             type="button"
             whileTap={{ scale: 0.98 }}
             onClick={onWalkAway}
-            className="w-full min-h-[52px] rounded-2xl bg-[#FF4D1C] hover:bg-[#FF5E33] text-white text-sm sm:text-base font-bold flex items-center justify-center gap-2 transition-colors shadow-[0_10px_28px_-6px_rgba(255,77,28,0.65)]"
+            className="w-full min-h-[52px] rounded-2xl bg-[var(--snap-accent)] hover:bg-[var(--snap-accent-hover)] text-[var(--snap-accent-fg)] text-sm sm:text-base font-bold flex items-center justify-center gap-2 transition-colors"
+            style={{ boxShadow: '0 10px 28px -6px var(--snap-accent-glow)' }}
           >
             <CheckCircle2 className="w-5 h-5" aria-hidden="true" />
             <span>Close App & Bank +15m Streak</span>

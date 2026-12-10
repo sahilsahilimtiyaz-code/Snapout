@@ -133,6 +133,19 @@ export const INITIAL_GUARDIAN_STATE: GuardianState = {
     includeVisualSnapshot: true,
     captureIntervalSeconds: 3,
   },
+  autoDetect: {
+    enabled: true,
+    timerStrategy: 'smart',
+    shortFormMinutes: 5,
+    generalAppMinutes: 10,
+    whitelistedPackages: [],
+  },
+  theme: {
+    preset: 'ember',
+    customBase: 'dark',
+    customAccent: '#8B5CF6',
+    customCanvas: '#0D0A18',
+  },
   backendUrl: '',
   displayFitMode: 'auto',
   apps: [
