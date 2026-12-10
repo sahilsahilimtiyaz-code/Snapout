@@ -37,6 +37,7 @@ import {
   validateTtsProviderConfig,
 } from '../utils/providerConfig';
 import { fetchRoastVoice, testAiProviderConnection } from '../utils/api';
+import { createRoastAudioController } from '../utils/audioPlayer';
 import { readClipboardText } from '../utils/nativeBridge';
 
 interface SettingsViewProps {
@@ -82,7 +83,7 @@ export function SettingsView({
   const [backendError, setBackendError] = useState<string | null>(null);
   const [backendSaved, setBackendSaved] = useState(false);
 
-  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioControllerRef = useRef(createRoastAudioController());
 
   useEffect(() => {
     setBackendDraft(state.backendUrl);
@@ -96,11 +97,7 @@ export function SettingsView({
     TTS_PROVIDER_CATALOG[0];
 
   const stopAudio = useCallback(() => {
-    if (audioRef.current) {
-      audioRef.current.pause();
-      audioRef.current.currentTime = 0;
-      audioRef.current = null;
-    }
+    audioControllerRef.current.stop();
     setIsSpeaking(false);
   }, []);
 
@@ -110,21 +107,21 @@ export function SettingsView({
 
   const playTestAudio = useCallback(
     (base64: string, mimeType: string) => {
-      stopAudio();
-      const audio = new Audio(`data:${mimeType};base64,${base64}`);
-      audioRef.current = audio;
-      audio.onplay = () => setIsSpeaking(true);
-      audio.onended = () => setIsSpeaking(false);
-      audio.onerror = () => {
-        setIsSpeaking(false);
-        setTtsTestError('Audio returned, but playback failed in this browser.');
-      };
-      audio.play().catch(() => {
-        setIsSpeaking(false);
-        setTtsTestSuccess('Voice audio generated. Tap Replay to listen.');
+      setTtsTestError(null);
+      void audioControllerRef.current.play(base64, mimeType, {
+        onStart: () => setIsSpeaking(true),
+        onEnd: () => setIsSpeaking(false),
+        onAutoplayBlocked: () => {
+          setIsSpeaking(false);
+          setTtsTestSuccess('Voice audio generated. Tap Replay to listen.');
+        },
+        onError: (msg) => {
+          setIsSpeaking(false);
+          setTtsTestError(msg);
+        },
       });
     },
-    [stopAudio]
+    []
   );
 
   const handleSelectAiProvider = (providerId: AiProviderId) => {
@@ -1043,7 +1040,7 @@ export function SettingsView({
                 </motion.button>
               </div>
               <p className="text-[11px] text-[#8E95A4]">
-                Leave blank when running in the web preview; set your deployed URL when running inside the installed Android APK.
+                Your own AI and voice API keys (OpenRouter, Grok, OpenCode Zen, Google AI, Fish Audio, ElevenLabs) connect directly from the Android APK with no extra server required. Only set a server URL if you want to use built-in server keys.
               </p>
 
               {backendError && (

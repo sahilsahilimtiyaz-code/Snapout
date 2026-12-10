@@ -37,6 +37,7 @@ import {
   buildScreenContextSummary,
 } from '../utils/providerConfig';
 import { fetchLiveRoast, fetchRoastVoice } from '../utils/api';
+import { createRoastAudioController } from '../utils/audioPlayer';
 import { LockScreenOverlay } from './LockScreenOverlay';
 
 interface LiveSimulatorViewProps {
@@ -119,7 +120,7 @@ export function LiveSimulatorView({
     createUnlockChallenge(state.challengeMode, 101)
   );
 
-  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioControllerRef = useRef(createRoastAudioController());
   const lockTriggeredRef = useRef(false);
 
   const activeApp =
@@ -157,32 +158,25 @@ export function LiveSimulatorView({
   }, [initialAppId, state.apps]);
 
   const stopAudio = useCallback(() => {
-    if (audioRef.current) {
-      audioRef.current.pause();
-      audioRef.current.currentTime = 0;
-      audioRef.current = null;
-    }
+    audioControllerRef.current.stop();
     setIsSpeaking(false);
   }, []);
 
-  const playBase64Audio = useCallback(
-    (base64: string, mimeType: string) => {
-      stopAudio();
-      const audio = new Audio(`data:${mimeType};base64,${base64}`);
-      audioRef.current = audio;
-      audio.onplay = () => setIsSpeaking(true);
-      audio.onended = () => setIsSpeaking(false);
-      audio.onerror = () => {
-        setIsSpeaking(false);
-        setVoiceError('Audio playback failed in this browser session.');
-      };
-      audio.play().catch(() => {
+  const playBase64Audio = useCallback((base64: string, mimeType: string) => {
+    setVoiceError(null);
+    void audioControllerRef.current.play(base64, mimeType, {
+      onStart: () => setIsSpeaking(true),
+      onEnd: () => setIsSpeaking(false),
+      onAutoplayBlocked: () => {
         setIsSpeaking(false);
         setVoiceError('Autoplay blocked by browser. Tap Speak to hear the roast.');
-      });
-    },
-    [stopAudio]
-  );
+      },
+      onError: (msg) => {
+        setIsSpeaking(false);
+        setVoiceError(msg);
+      },
+    });
+  }, []);
 
   const handleCaptureRealScreen = async () => {
     setCaptureNote(null);

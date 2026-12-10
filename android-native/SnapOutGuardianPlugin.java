@@ -12,12 +12,15 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.media.AudioAttributes;
+import android.media.MediaPlayer;
 import android.net.Uri;
 import android.os.Build;
 import android.os.PowerManager;
 import android.os.Process;
 import android.provider.Settings;
 import android.text.TextUtils;
+import android.util.Base64;
 import android.util.DisplayMetrics;
 import androidx.core.app.ActivityCompat;
 import androidx.core.app.NotificationManagerCompat;
@@ -27,16 +30,43 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Calendar;
+import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 @CapacitorPlugin(name = "SnapOutGuardian")
 public class SnapOutGuardianPlugin extends Plugin {
     private static final int REQ_RUNTIME_PERMISSIONS = 4100;
     private static final String PREFS_NAME = "snapout_private_prefs";
     private static final String PREF_SECRETS_JSON = "provider_secrets_json";
+    private static final Set<String> ALLOWED_API_HOSTS = new HashSet<>(Arrays.asList(
+            "openrouter.ai",
+            "api.x.ai",
+            "opencode.ai",
+            "generativelanguage.googleapis.com",
+            "api.elevenlabs.io",
+            "api.fish.audio"
+    ));
+
+    private final ExecutorService ioExecutor = Executors.newCachedThreadPool();
+    private final Object mediaLock = new Object();
+    private MediaPlayer activeMediaPlayer = null;
+    private File activeAudioFile = null;
 
     @PluginMethod
     public void getPermissionStatus(PluginCall call) {
@@ -302,6 +332,202 @@ public class SnapOutGuardianPlugin extends Plugin {
             JSObject ret = new JSObject();
             ret.put("text", "");
             call.resolve(ret);
+        }
+    }
+
+    @PluginMethod
+    public void nativeHttpRequest(PluginCall call) {
+        final String urlStr = call.getString("url", "");
+        final String method = call.getString("method", "POST");
+        final String body = call.getString("body", "");
+        final String responseType = call.getString("responseType", "text");
+        final JSObject headersObj = call.getObject("headers", new JSObject());
+
+        if (urlStr == null || urlStr.trim().isEmpty()) {
+            call.reject("Missing request URL");
+            return;
+        }
+
+        ioExecutor.execute(() -> {
+            HttpURLConnection conn = null;
+            try {
+                URL parsed = new URL(urlStr);
+                String protocol = parsed.getProtocol();
+                String host = parsed.getHost() != null ? parsed.getHost().toLowerCase() : "";
+                if (!"https".equalsIgnoreCase(protocol) || !ALLOWED_API_HOSTS.contains(host)) {
+                    call.reject("Host is not in the SnapOut official API allowlist: " + host);
+                    return;
+                }
+
+                conn = (HttpURLConnection) parsed.openConnection();
+                conn.setRequestMethod(method != null ? method : "POST");
+                conn.setConnectTimeout(20000);
+                conn.setReadTimeout(45000);
+                conn.setDoInput(true);
+
+                if (headersObj != null) {
+                    Iterator<String> keys = headersObj.keys();
+                    while (keys.hasNext()) {
+                        String key = keys.next();
+                        String val = headersObj.optString(key, "");
+                        if (key != null && !key.isEmpty() && !val.isEmpty()) {
+                            conn.setRequestProperty(key, val);
+                        }
+                    }
+                }
+
+                if ("POST".equalsIgnoreCase(method) || "PUT".equalsIgnoreCase(method)) {
+                    conn.setDoOutput(true);
+                    byte[] outBytes = (body != null ? body : "").getBytes(StandardCharsets.UTF_8);
+                    try (OutputStream os = conn.getOutputStream()) {
+                        os.write(outBytes);
+                        os.flush();
+                    }
+                }
+
+                int status = conn.getResponseCode();
+                String contentType = conn.getContentType() != null ? conn.getContentType() : "";
+                InputStream stream = status >= 400 ? conn.getErrorStream() : conn.getInputStream();
+
+                ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+                if (stream != null) {
+                    try (InputStream in = stream) {
+                        byte[] chunk = new byte[8192];
+                        int n;
+                        while ((n = in.read(chunk)) != -1) {
+                            buffer.write(chunk, 0, n);
+                        }
+                    }
+                }
+                byte[] bytes = buffer.toByteArray();
+                boolean ok = status >= 200 && status < 300;
+
+                JSObject ret = new JSObject();
+                ret.put("status", status);
+                ret.put("ok", ok);
+                ret.put("contentType", contentType);
+                ret.put("byteLength", bytes.length);
+
+                if (ok && "base64".equalsIgnoreCase(responseType)) {
+                    ret.put("bodyBase64", Base64.encodeToString(bytes, Base64.NO_WRAP));
+                } else {
+                    ret.put("body", new String(bytes, StandardCharsets.UTF_8));
+                }
+                call.resolve(ret);
+            } catch (Exception e) {
+                call.reject("Network request failed: " + e.getMessage());
+            } finally {
+                if (conn != null) {
+                    conn.disconnect();
+                }
+            }
+        });
+    }
+
+    @PluginMethod
+    public void playAudioBase64(PluginCall call) {
+        final String base64 = call.getString("base64", "");
+        final String mimeType = call.getString("mimeType", "audio/mpeg");
+
+        if (base64 == null || base64.trim().isEmpty()) {
+            call.reject("Audio payload is empty.");
+            return;
+        }
+
+        ioExecutor.execute(() -> {
+            try {
+                byte[] decoded = Base64.decode(base64.trim(), Base64.DEFAULT);
+                if (decoded == null || decoded.length < 64) {
+                    call.reject("Audio payload is too small or corrupted.");
+                    return;
+                }
+
+                String ext = (mimeType != null && mimeType.toLowerCase().contains("wav")) ? ".wav" : ".mp3";
+                File tempFile = new File(
+                        getContext().getCacheDir(),
+                        "snapout_voice_" + System.currentTimeMillis() + ext
+                );
+                try (FileOutputStream fos = new FileOutputStream(tempFile)) {
+                    fos.write(decoded);
+                    fos.flush();
+                }
+
+                synchronized (mediaLock) {
+                    releaseActiveMediaLocked();
+                    MediaPlayer mp = new MediaPlayer();
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                        mp.setAudioAttributes(
+                                new AudioAttributes.Builder()
+                                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                                        .build()
+                        );
+                    }
+                    mp.setDataSource(tempFile.getAbsolutePath());
+                    mp.prepare();
+                    final int durationMs = Math.max(0, mp.getDuration());
+
+                    activeMediaPlayer = mp;
+                    activeAudioFile = tempFile;
+
+                    mp.setOnCompletionListener(player -> {
+                        synchronized (mediaLock) {
+                            releaseActiveMediaLocked();
+                        }
+                    });
+                    mp.setOnErrorListener((player, what, extra) -> {
+                        synchronized (mediaLock) {
+                            releaseActiveMediaLocked();
+                        }
+                        return true;
+                    });
+                    mp.start();
+
+                    JSObject ret = new JSObject();
+                    ret.put("played", true);
+                    ret.put("durationMs", durationMs);
+                    call.resolve(ret);
+                }
+            } catch (Exception e) {
+                call.reject("Android MediaPlayer failed: " + e.getMessage());
+            }
+        });
+    }
+
+    @PluginMethod
+    public void stopNativeAudio(PluginCall call) {
+        synchronized (mediaLock) {
+            releaseActiveMediaLocked();
+        }
+        JSObject ret = new JSObject();
+        ret.put("stopped", true);
+        call.resolve(ret);
+    }
+
+    private void releaseActiveMediaLocked() {
+        if (activeMediaPlayer != null) {
+            try {
+                if (activeMediaPlayer.isPlaying()) {
+                    activeMediaPlayer.stop();
+                }
+            } catch (Exception ignored) {
+                // Ignore stop errors
+            }
+            try {
+                activeMediaPlayer.release();
+            } catch (Exception ignored) {
+                // Ignore release errors
+            }
+            activeMediaPlayer = null;
+        }
+        if (activeAudioFile != null) {
+            try {
+                //noinspection ResultOfMethodCallIgnored
+                activeAudioFile.delete();
+            } catch (Exception ignored) {
+                // Ignore cleanup errors
+            }
+            activeAudioFile = null;
         }
     }
 

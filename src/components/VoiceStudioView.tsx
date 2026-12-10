@@ -18,6 +18,7 @@ import { ROAST_PERSONAS } from '../data/seedData';
 import { computeDailyStats, formatMinutesReadable } from '../utils/guardianLogic';
 import { AI_PROVIDER_CATALOG, TTS_PROVIDER_CATALOG } from '../utils/providerConfig';
 import { fetchLiveRoast, fetchRoastVoice } from '../utils/api';
+import { createRoastAudioController } from '../utils/audioPlayer';
 
 interface VoiceStudioViewProps {
   state: GuardianState;
@@ -56,7 +57,7 @@ export function VoiceStudioView({
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [cachedAudio, setCachedAudio] = useState<{ base64: string; mimeType: string } | null>(null);
 
-  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioControllerRef = useRef(createRoastAudioController());
   const activePersona =
     ROAST_PERSONAS.find((p) => p.id === state.personaId) ?? ROAST_PERSONAS[0];
   const activeAiProvider =
@@ -68,11 +69,7 @@ export function VoiceStudioView({
   const daily = computeDailyStats(state.apps, state.dailyBudgetMinutes);
 
   const stopAudio = useCallback(() => {
-    if (audioRef.current) {
-      audioRef.current.pause();
-      audioRef.current.currentTime = 0;
-      audioRef.current = null;
-    }
+    audioControllerRef.current.stop();
     setIsSpeaking(false);
   }, []);
 
@@ -80,24 +77,20 @@ export function VoiceStudioView({
     return () => stopAudio();
   }, [stopAudio]);
 
-  const playAudio = useCallback(
-    (base64: string, mimeType: string) => {
-      stopAudio();
-      const audio = new Audio(`data:${mimeType};base64,${base64}`);
-      audioRef.current = audio;
-      audio.onplay = () => setIsSpeaking(true);
-      audio.onended = () => setIsSpeaking(false);
-      audio.onerror = () => {
-        setIsSpeaking(false);
-        setVoiceStatus('Unable to play audio in this browser.');
-      };
-      audio.play().catch(() => {
+  const playAudio = useCallback((base64: string, mimeType: string) => {
+    void audioControllerRef.current.play(base64, mimeType, {
+      onStart: () => setIsSpeaking(true),
+      onEnd: () => setIsSpeaking(false),
+      onAutoplayBlocked: () => {
         setIsSpeaking(false);
         setVoiceStatus('Tap Play Voice to listen.');
-      });
-    },
-    [stopAudio]
-  );
+      },
+      onError: (msg) => {
+        setIsSpeaking(false);
+        setVoiceStatus(msg);
+      },
+    });
+  }, []);
 
   const handleAudition = async () => {
     stopAudio();

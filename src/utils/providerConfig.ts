@@ -40,7 +40,7 @@ export const AI_PROVIDER_CATALOG: AiProviderCatalogEntry[] = [
     vendor: 'Google AI',
     requiresKey: false,
     defaultModel: 'gemini-4-hydrogen',
-    suggestedModels: ['gemini-4-hydrogen', 'gemini-3.5-flash-lite'],
+    suggestedModels: ['gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'gemini-2.5-flash'],
     keyPlaceholder: 'Optional custom Google AI key (built-in key active)',
     endpointDisplay: 'Built-in Gemini SDK',
     summary: 'Ready out of the box with built-in server key, or plug in your own key.',

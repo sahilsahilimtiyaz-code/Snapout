@@ -93,6 +93,25 @@ interface CapacitorSnapOutPlugin {
   saveProviderSecrets?: (opts: { payload: string }) => Promise<{ saved?: boolean }>;
   loadProviderSecrets?: () => Promise<{ payload?: string }>;
   getClipboardText?: () => Promise<{ text?: string }>;
+  nativeHttpRequest?: (opts: {
+    url: string;
+    method?: string;
+    headers?: Record<string, string>;
+    body?: string;
+    responseType?: 'text' | 'base64';
+  }) => Promise<{
+    status: number;
+    ok: boolean;
+    contentType: string;
+    byteLength: number;
+    body?: string;
+    bodyBase64?: string;
+  }>;
+  playAudioBase64?: (opts: {
+    base64: string;
+    mimeType: string;
+  }) => Promise<{ played: boolean; durationMs?: number }>;
+  stopNativeAudio?: () => Promise<{ stopped: boolean }>;
 }
 
 interface CapacitorGlobal {
@@ -383,4 +402,47 @@ export async function readClipboardText(): Promise<string | null> {
     }
   }
   return null;
+}
+
+export function hasNativeHttpBridge(): boolean {
+  const plugin = getNativePlugin();
+  return Boolean(plugin?.nativeHttpRequest);
+}
+
+export async function nativeHttpFetch(opts: {
+  url: string;
+  method?: string;
+  headers?: Record<string, string>;
+  body?: string;
+  responseType?: 'text' | 'base64';
+}): Promise<{
+  status: number;
+  ok: boolean;
+  contentType: string;
+  byteLength: number;
+  body?: string;
+  bodyBase64?: string;
+} | null> {
+  const plugin = getNativePlugin();
+  if (!plugin?.nativeHttpRequest) return null;
+  return plugin.nativeHttpRequest(opts);
+}
+
+export async function playNativeAudioBase64(
+  base64: string,
+  mimeType: string
+): Promise<{ played: boolean; durationMs?: number } | null> {
+  const plugin = getNativePlugin();
+  if (!plugin?.playAudioBase64) return null;
+  return plugin.playAudioBase64({ base64, mimeType });
+}
+
+export async function stopNativeAudio(): Promise<void> {
+  const plugin = getNativePlugin();
+  if (!plugin?.stopNativeAudio) return;
+  try {
+    await plugin.stopNativeAudio();
+  } catch {
+    // Ignore native stop errors
+  }
 }

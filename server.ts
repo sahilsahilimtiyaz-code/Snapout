@@ -192,10 +192,15 @@ async function generateRoastWithGoogle(params: {
       })
     : ai;
 
-  const allowedGoogleModels = new Set(['gemini-4-hydrogen', 'gemini-3.5-flash-lite']);
-  const primaryModel = allowedGoogleModels.has(params.model)
-    ? params.model
-    : 'gemini-4-hydrogen';
+  const allowedBuiltinGoogleModels = new Set(['gemini-4-hydrogen', 'gemini-3.5-flash-lite']);
+  const safeCustomModel = /^[a-zA-Z0-9._-]{3,80}$/.test(params.model.trim())
+    ? params.model.trim()
+    : 'gemini-2.5-flash';
+  const primaryModel = params.customApiKey?.trim()
+    ? safeCustomModel
+    : allowedBuiltinGoogleModels.has(params.model)
+      ? params.model
+      : 'gemini-4-hydrogen';
 
   const contents = params.snapshot
     ? {
@@ -212,24 +217,27 @@ async function generateRoastWithGoogle(params: {
     : params.userPrompt;
 
   try {
+    const config: Record<string, unknown> = {
+      systemInstruction: params.systemInstruction,
+    };
+    if (!params.customApiKey?.trim() || allowedBuiltinGoogleModels.has(primaryModel)) {
+      config.thinkingConfig = {
+        thinkingLevel:
+          primaryModel === 'gemini-3.5-flash-lite'
+            ? ThinkingLevel.MINIMAL
+            : ThinkingLevel.LOW,
+      };
+    }
     const response = await withRetry(() =>
       client.models.generateContent({
         model: primaryModel,
         contents,
-        config: {
-          systemInstruction: params.systemInstruction,
-          thinkingConfig: {
-            thinkingLevel:
-              primaryModel === 'gemini-3.5-flash-lite'
-                ? ThinkingLevel.MINIMAL
-                : ThinkingLevel.LOW,
-          },
-        },
+        config,
       })
     );
     return { text: (response.text ?? '').trim(), modelUsed: primaryModel };
   } catch (primaryErr) {
-    if (!isTransientError(primaryErr) || primaryModel === 'gemini-3.5-flash-lite') {
+    if (!isTransientError(primaryErr) || primaryModel === 'gemini-3.5-flash-lite' || params.customApiKey?.trim()) {
       throw primaryErr;
     }
     const fallbackResponse = await withRetry(() =>
@@ -314,19 +322,36 @@ async function generateRoastWithOpenAiCompat(params: {
     throw new Error(`${params.provider} returned HTTP ${response.status}: ${clean}`);
   }
 
-  let data: { choices?: Array<{ message?: { content?: string | Array<{ text?: string }> } }> };
+  let data: {
+    error?: { message?: string };
+    choices?: Array<{
+      message?: {
+        content?: string | Array<{ text?: string }>;
+        reasoning_content?: string;
+      };
+    }>;
+  };
   try {
     data = JSON.parse(rawBody);
   } catch {
     throw new Error(`Invalid JSON response received from ${params.provider}.`);
   }
 
-  const rawContent = data?.choices?.[0]?.message?.content;
-  const text = Array.isArray(rawContent)
+  if (data?.error?.message) {
+    throw new Error(`${params.provider}: ${data.error.message}`);
+  }
+
+  const msg = data?.choices?.[0]?.message;
+  const rawContent = msg?.content;
+  let text = Array.isArray(rawContent)
     ? rawContent.map((part) => part.text ?? '').join(' ').trim()
     : typeof rawContent === 'string'
       ? rawContent.trim()
       : '';
+
+  if (!text && typeof msg?.reasoning_content === 'string') {
+    text = msg.reasoning_content.trim();
+  }
 
   if (!text) {
     throw new Error(`${params.provider} returned an empty response.`);
@@ -542,10 +567,19 @@ app.post('/api/tts', async (req, res) => {
       }
 
       const arrayBuf = await upstream.arrayBuffer();
+      const contentType = (upstream.headers.get('content-type') || 'audio/mpeg').toLowerCase();
+      if (arrayBuf.byteLength < 100 || contentType.includes('json') || contentType.includes('html')) {
+        const previewErr = Buffer.from(arrayBuf).toString('utf8');
+        res.status(502).json({
+          error: `ElevenLabs did not return valid audio: ${parseFriendlyErrorMessage(previewErr) || 'empty response'}`,
+        });
+        return;
+      }
+
       const base64Audio = Buffer.from(arrayBuf).toString('base64');
       res.json({
         audioBase64: base64Audio,
-        mimeType: 'audio/mpeg',
+        mimeType: contentType.includes('wav') ? 'audio/wav' : 'audio/mpeg',
         voiceName: voiceId,
         providerUsed: 'elevenlabs',
       });
@@ -564,20 +598,36 @@ app.post('/api/tts', async (req, res) => {
         return;
       }
 
-      const upstream = await fetch('https://api.fish.audio/v1/tts', {
-        method: 'POST',
-        headers: {
+      const sendFishRequest = (useModelHeader: boolean) => {
+        const headers: Record<string, string> = {
           'Content-Type': 'application/json',
+          Accept: 'audio/mpeg',
           Authorization: `Bearer ${apiKey}`,
-          model: modelId || 's1',
-        },
-        body: JSON.stringify({
-          text: trimmedText,
-          reference_id: voiceId,
-          format: 'mp3',
-          latency: 'balanced',
-        }),
-      });
+        };
+        if (useModelHeader && modelId) {
+          headers.model = modelId;
+        }
+        return fetch('https://api.fish.audio/v1/tts', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            text: trimmedText,
+            reference_id: voiceId,
+            format: 'mp3',
+            latency: 'balanced',
+          }),
+        });
+      };
+
+      let upstream = await sendFishRequest(Boolean(modelId));
+      if (
+        !upstream.ok &&
+        modelId &&
+        (upstream.status === 400 || upstream.status === 404 || upstream.status === 422)
+      ) {
+        // Retry with Fish Audio default model if user's account uses a different tier model
+        upstream = await sendFishRequest(false);
+      }
 
       if (!upstream.ok) {
         const errText = await upstream.text();
@@ -588,10 +638,19 @@ app.post('/api/tts', async (req, res) => {
       }
 
       const arrayBuf = await upstream.arrayBuffer();
+      const contentType = (upstream.headers.get('content-type') || 'audio/mpeg').toLowerCase();
+      if (arrayBuf.byteLength < 100 || contentType.includes('json') || contentType.includes('html')) {
+        const previewErr = Buffer.from(arrayBuf).toString('utf8');
+        res.status(502).json({
+          error: `Fish Audio returned non-audio output: ${parseFriendlyErrorMessage(previewErr) || 'empty response'}`,
+        });
+        return;
+      }
+
       const base64Audio = Buffer.from(arrayBuf).toString('base64');
       res.json({
         audioBase64: base64Audio,
-        mimeType: 'audio/mpeg',
+        mimeType: contentType.includes('wav') ? 'audio/wav' : 'audio/mpeg',
         voiceName: voiceId,
         providerUsed: 'fish-audio',
       });
