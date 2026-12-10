@@ -19,11 +19,13 @@ import {
 import type {
   AiProviderId,
   AiProviderSettings,
+  DisplayFitMode,
   GuardianState,
   ScreenAwarenessSettings,
   TtsProviderId,
   TtsProviderSettings,
 } from '../types';
+import type { AdaptiveViewportMetrics } from '../utils/viewportFit';
 import {
   AI_PROVIDER_CATALOG,
   TTS_PROVIDER_CATALOG,
@@ -37,10 +39,12 @@ import { fetchRoastVoice, testAiProviderConnection } from '../utils/api';
 
 interface SettingsViewProps {
   state: GuardianState;
+  viewportMetrics: AdaptiveViewportMetrics;
   onUpdateAiConfig: (next: AiProviderSettings) => void;
   onUpdateTtsConfig: (next: TtsProviderSettings) => void;
   onUpdateScreenAwareness: (next: ScreenAwarenessSettings) => void;
   onUpdateBackendUrl: (url: string) => void;
+  onUpdateDisplayFitMode: (mode: DisplayFitMode) => void;
   onOpenLiveTest: () => void;
 }
 
@@ -48,10 +52,12 @@ const SPRING_THUMB = { type: 'spring' as const, stiffness: 520, damping: 34 };
 
 export function SettingsView({
   state,
+  viewportMetrics,
   onUpdateAiConfig,
   onUpdateTtsConfig,
   onUpdateScreenAwareness,
   onUpdateBackendUrl,
+  onUpdateDisplayFitMode,
   onOpenLiveTest,
 }: SettingsViewProps) {
   const [showAiKey, setShowAiKey] = useState(false);
@@ -958,6 +964,49 @@ export function SettingsView({
                   {backendError}
                 </p>
               )}
+            </div>
+
+            <div className="space-y-2 pt-3 border-t border-white/[0.08]">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-semibold text-[#D1D5DF]">
+                  Mobile Screen Auto-Fit
+                </p>
+                <span
+                  data-testid="viewport-fit-label"
+                  className="font-mono text-[11px] text-[#8E95A4] tabular-nums"
+                >
+                  {viewportMetrics.densityLabel}
+                </span>
+              </div>
+              <div className="grid grid-cols-3 gap-2 p-1 bg-[#0A0B0E] border border-white/[0.08] rounded-xl">
+                {(
+                  [
+                    { id: 'auto', label: 'Auto-Fit' },
+                    { id: 'compact', label: 'Compact' },
+                    { id: 'comfort', label: 'Comfort' },
+                  ] as const
+                ).map((opt) => {
+                  const active = state.displayFitMode === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => onUpdateDisplayFitMode(opt.id)}
+                      className={`min-h-[38px] rounded-lg text-xs font-semibold transition-colors ${
+                        active
+                          ? 'bg-white text-[#0A0B0E]'
+                          : 'text-[#9BA1AE] hover:text-white'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-[11px] text-[#8E95A4]">
+                Automatically scales typography, padding, and safe-area insets to match your Android phone screen dimensions.
+              </p>
             </div>
           </section>
         </aside>

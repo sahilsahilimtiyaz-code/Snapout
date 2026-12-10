@@ -2,26 +2,40 @@ import { motion } from 'motion/react';
 import {
   Accessibility,
   Activity,
+  Bell,
+  CheckCircle2,
   ChevronRight,
+  ExternalLink,
   Layers,
   Minus,
   Plus,
+  RefreshCw,
   ShieldAlert,
   ShieldCheck,
   Volume2,
 } from 'lucide-react';
-import type { AndroidStackPermissions, GuardianState } from '../types';
+import type { GuardianState } from '../types';
 import { ROAST_PERSONAS } from '../data/seedData';
 import {
   computeDailyStats,
   formatMinutesReadable,
   getStackReadiness,
 } from '../utils/guardianLogic';
+import {
+  PERMISSION_CATALOG,
+  type PermissionEnvironment,
+  type PermissionKey,
+} from '../utils/nativeBridge';
 
 interface ShieldDashboardProps {
   state: GuardianState;
+  permissionEnv: PermissionEnvironment;
+  permissionBusyKey: PermissionKey | 'all' | null;
+  permissionNotice: string | null;
   onToggleShield: () => void;
-  onTogglePermission: (key: keyof AndroidStackPermissions) => void;
+  onRequestPermission: (key: PermissionKey) => void;
+  onOpenPermissionModal: () => void;
+  onRefreshPermissions: () => void;
   onToggleApp: (appId: string) => void;
   onAdjustAppLimit: (appId: string, deltaMinutes: number) => void;
   onLaunchSimulator: (appId?: string) => void;
@@ -30,42 +44,23 @@ interface ShieldDashboardProps {
 
 const SPRING_THUMB = { type: 'spring' as const, stiffness: 520, damping: 34 };
 
-const STACK_SERVICES: {
-  key: keyof AndroidStackPermissions;
-  title: string;
-  detail: string;
-  icon: typeof Accessibility;
-}[] = [
-  {
-    key: 'accessibilityService',
-    title: 'Accessibility Service',
-    detail: 'Detects active Reels, Shorts, and TikTok scroll containers',
-    icon: Accessibility,
-  },
-  {
-    key: 'usageStatsAccess',
-    title: 'Usage Stats Access',
-    detail: 'Feeds live daily screen-time minutes into AI roasts',
-    icon: Activity,
-  },
-  {
-    key: 'systemAlertOverlay',
-    title: 'Display Over Other Apps',
-    detail: 'Locks the screen with a full-viewport challenge sheet',
-    icon: Layers,
-  },
-  {
-    key: 'voiceInterruptEngine',
-    title: 'AI Voice Interrupt Stack',
-    detail: 'Ducks media audio and speaks your roast out loud',
-    icon: Volume2,
-  },
-];
+const PERMISSION_ICONS: Record<PermissionKey, typeof Accessibility> = {
+  accessibilityService: Accessibility,
+  usageStatsAccess: Activity,
+  systemAlertOverlay: Layers,
+  notifications: Bell,
+  voiceInterruptEngine: Volume2,
+};
 
 export function ShieldDashboard({
   state,
+  permissionEnv,
+  permissionBusyKey,
+  permissionNotice,
   onToggleShield,
-  onTogglePermission,
+  onRequestPermission,
+  onOpenPermissionModal,
+  onRefreshPermissions,
   onToggleApp,
   onAdjustAppLimit,
   onLaunchSimulator,
@@ -81,12 +76,12 @@ export function ShieldDashboard({
   const dashOffset = circumference - (daily.budgetUsedPercent / 100) * circumference;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6 sm:space-y-8">
       {/* Hero 2-Column Balanced Split */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-stretch">
         {/* Dominant Focal Anchor: Live Shield & Budget Dial */}
-        <div className="lg:col-span-7 titanium-card rounded-3xl p-6 sm:p-8 flex flex-col justify-between gap-6">
-          <div className="flex items-start justify-between gap-4">
+        <div className="lg:col-span-7 titanium-card rounded-3xl p-5 sm:p-8 flex flex-col justify-between gap-5 sm:gap-6">
+          <div className="flex items-start justify-between gap-3">
             <div className="space-y-1.5 min-w-0">
               <p className="text-xs font-medium text-[#9BA1AE]">
                 Android Anti-Doomscroll Guardian · {activePersona.name}
@@ -108,7 +103,7 @@ export function ShieldDashboard({
               aria-checked={state.shieldArmed}
               aria-label={state.shieldArmed ? 'Disarm Scroll Shield' : 'Arm Scroll Shield'}
               onClick={onToggleShield}
-              className={`min-h-[44px] px-4 py-2 rounded-2xl border text-sm font-semibold flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4D1C] ${
+              className={`min-h-[42px] px-3.5 sm:px-4 py-2 rounded-2xl border text-xs sm:text-sm font-semibold flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4D1C] ${
                 state.shieldArmed
                   ? 'bg-[#18261E] border-[#22C55E]/35 text-[#86EFAC]'
                   : 'bg-[#1D1F27] border-white/[0.12] text-[#CBD0DB]'
@@ -123,9 +118,9 @@ export function ShieldDashboard({
             </motion.button>
           </div>
 
-          <div className="flex flex-col sm:flex-row items-center gap-6 sm:gap-7 py-1">
+          <div className="flex flex-col sm:flex-row items-center gap-5 sm:gap-7 py-1">
             {/* Precision Circular Gauge */}
-            <div className="relative w-40 h-40 sm:w-44 sm:h-44 shrink-0 flex items-center justify-center">
+            <div className="relative w-36 h-36 sm:w-44 sm:h-44 shrink-0 flex items-center justify-center">
               <svg
                 className="w-full h-full -rotate-90"
                 viewBox="0 0 180 180"
@@ -160,7 +155,7 @@ export function ShieldDashboard({
                 />
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                <span className="font-mono text-3xl font-bold text-white tabular-nums tracking-tight">
+                <span className="font-mono text-2xl sm:text-3xl font-bold text-white tabular-nums tracking-tight">
                   {formatMinutesReadable(daily.totalSecondsToday)}
                 </span>
                 <span className="text-xs text-[#9BA1AE] mt-1 tabular-nums">
@@ -184,7 +179,7 @@ export function ShieldDashboard({
                 </p>
               </div>
 
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3">
                 <motion.button
                   type="button"
                   whileTap={{ scale: 0.97 }}
@@ -206,108 +201,149 @@ export function ShieldDashboard({
           </div>
         </div>
 
-        {/* Right Panel: Android Accessibility & Voice Stack */}
-        <div className="lg:col-span-5 titanium-card rounded-3xl p-6 sm:p-7 flex flex-col justify-start gap-5">
-          <div className="flex items-center justify-between gap-3">
+        {/* Right Panel: Real Android Permission Stack (Zero Fake Toggles) */}
+        <div
+          data-testid="android-permission-stack"
+          className="lg:col-span-5 titanium-card rounded-3xl p-5 sm:p-7 flex flex-col justify-start gap-4"
+        >
+          <div className="flex items-start justify-between gap-3">
             <div>
               <h2 className="font-display text-lg font-bold text-white">
                 Android Permission Stack
               </h2>
               <p className="text-xs text-[#9BA1AE] mt-0.5 tabular-nums">
-                {stack.readyCount} of {stack.totalCount} system hooks granted
+                {stack.readyCount} of {stack.totalCount} real permissions granted
               </p>
             </div>
-            <span
-              className={`text-xs font-semibold ${
-                stack.allReady ? 'text-[#4ADE80]' : 'text-[#FBBF24]'
-              }`}
-            >
-              {stack.allReady ? 'Ready' : 'Action needed'}
-            </span>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={onRefreshPermissions}
+                aria-label="Re-check real OS permissions"
+                className="w-8 h-8 rounded-xl bg-[#1A1D26] border border-white/[0.08] flex items-center justify-center text-[#9BA1AE] hover:text-white transition-colors"
+              >
+                <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+              <span
+                className={`text-xs font-semibold ${
+                  stack.allReady ? 'text-[#4ADE80]' : 'text-[#FBBF24]'
+                }`}
+              >
+                {stack.allReady ? 'Ready' : 'Setup required'}
+              </span>
+            </div>
           </div>
 
           <div className="divide-y divide-white/[0.06] flex-1 flex flex-col justify-between">
-            {STACK_SERVICES.map((service) => {
-              const Icon = service.icon;
-              const enabled = state.permissions[service.key];
+            {PERMISSION_CATALOG.map((service) => {
+              const Icon = PERMISSION_ICONS[service.key];
+              const granted = state.permissions[service.key];
+              const isApkOnlyOnWeb =
+                permissionEnv === 'web-browser' && service.androidOnly;
+              const isBusy =
+                permissionBusyKey === service.key || permissionBusyKey === 'all';
+
               return (
                 <div
                   key={service.key}
-                  className="py-3.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3"
+                  className="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-3"
                 >
                   <div className="flex items-start gap-3 min-w-0">
                     <div className="w-9 h-9 rounded-xl bg-[#1A1D26] border border-white/[0.06] flex items-center justify-center shrink-0 mt-0.5">
                       <Icon
-                        className={`w-4 h-4 transition-colors ${
-                          enabled ? 'text-[#FF4D1C]' : 'text-[#6B7280]'
+                        className={`w-4 h-4 ${
+                          granted ? 'text-[#4ADE80]' : 'text-[#FF4D1C]'
                         }`}
                         aria-hidden="true"
                       />
                     </div>
                     <div className="min-w-0">
-                      <p className="text-sm font-semibold text-white">
+                      <p className="text-sm font-semibold text-white truncate">
                         {service.title}
                       </p>
-                      <p className="text-xs text-[#8E95A4] leading-snug mt-0.5">
+                      <p className="text-xs text-[#8E95A4] leading-snug mt-0.5 line-clamp-2">
                         {service.detail}
                       </p>
                     </div>
                   </div>
 
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={enabled}
-                    aria-label={`Toggle ${service.title}`}
-                    onClick={() => onTogglePermission(service.key)}
-                    className={`w-12 h-7 rounded-full p-1 transition-colors shrink-0 flex items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4D1C] ${
-                      enabled
-                        ? 'bg-[#FF4D1C] justify-end'
-                        : 'bg-[#252936] justify-start'
-                    }`}
-                  >
-                    <motion.span
-                      layout
-                      transition={SPRING_THUMB}
-                      className="block w-5 h-5 rounded-full bg-white shadow-sm"
-                    />
-                  </button>
+                  {granted ? (
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#4ADE80] whitespace-nowrap shrink-0">
+                      <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                      <span>Granted</span>
+                    </span>
+                  ) : (
+                    <motion.button
+                      type="button"
+                      whileTap={{ scale: 0.96 }}
+                      disabled={isBusy}
+                      aria-label={`Grant ${service.title}`}
+                      onClick={() => onRequestPermission(service.key)}
+                      className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-1 transition-colors disabled:opacity-50 ${
+                        isApkOnlyOnWeb
+                          ? 'bg-[#1A1D26] text-[#9BA1AE] border border-white/[0.08] hover:text-white'
+                          : 'bg-[#FF4D1C] hover:bg-[#FF5E33] text-white'
+                      }`}
+                    >
+                      <span>{isApkOnlyOnWeb ? 'APK' : 'Grant'}</span>
+                      {service.androidOnly && !isApkOnlyOnWeb && (
+                        <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                      )}
+                    </motion.button>
+                  )}
                 </div>
               );
             })}
           </div>
+
+          {!stack.allReady && (
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.98 }}
+              onClick={onOpenPermissionModal}
+              className="w-full min-h-[42px] px-4 py-2 rounded-2xl bg-[#1A1D26] hover:bg-[#242836] border border-[#FF4D1C]/40 text-xs font-semibold text-white transition-colors"
+            >
+              Grant All Required Permissions
+            </motion.button>
+          )}
+
+          {permissionNotice && (
+            <p role="status" className="text-[11px] text-[#CBD0DB] leading-relaxed">
+              {permissionNotice}
+            </p>
+          )}
         </div>
       </section>
 
       {/* Full-Width 4-Column Metric Strip */}
       <section
         aria-label="Daily focus metrics"
-        className="grid grid-cols-2 lg:grid-cols-4 gap-4"
+        className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4"
       >
-        <div className="titanium-card rounded-2xl p-5">
+        <div className="titanium-card rounded-2xl p-4 sm:p-5">
           <p className="text-xs font-medium text-[#8E95A4]">Today’s Short-Form Time</p>
-          <p className="font-mono text-2xl font-bold text-white mt-1.5 tabular-nums">
+          <p className="font-mono text-xl sm:text-2xl font-bold text-white mt-1.5 tabular-nums">
             {formatMinutesReadable(daily.totalSecondsToday)}
           </p>
           <p className="text-xs text-[#9BA1AE] mt-1">Across monitored apps</p>
         </div>
-        <div className="titanium-card rounded-2xl p-5">
+        <div className="titanium-card rounded-2xl p-4 sm:p-5">
           <p className="text-xs font-medium text-[#8E95A4]">Locks Triggered Today</p>
-          <p className="font-mono text-2xl font-bold text-white mt-1.5 tabular-nums">
+          <p className="font-mono text-xl sm:text-2xl font-bold text-white mt-1.5 tabular-nums">
             {daily.totalLocksToday}
           </p>
           <p className="text-xs text-[#9BA1AE] mt-1">Voice roast interventions</p>
         </div>
-        <div className="titanium-card rounded-2xl p-5">
+        <div className="titanium-card rounded-2xl p-4 sm:p-5">
           <p className="text-xs font-medium text-[#8E95A4]">Time Reclaimed</p>
-          <p className="font-mono text-2xl font-bold text-white mt-1.5 tabular-nums">
+          <p className="font-mono text-xl sm:text-2xl font-bold text-white mt-1.5 tabular-nums">
             {formatMinutesReadable(state.totalMinutesSaved * 60)}
           </p>
           <p className="text-xs text-[#9BA1AE] mt-1">Saved by closing feeds</p>
         </div>
-        <div className="titanium-card rounded-2xl p-5">
+        <div className="titanium-card rounded-2xl p-4 sm:p-5">
           <p className="text-xs font-medium text-[#8E95A4]">Discipline Streak</p>
-          <p className="font-mono text-2xl font-bold text-white mt-1.5 tabular-nums">
+          <p className="font-mono text-xl sm:text-2xl font-bold text-white mt-1.5 tabular-nums">
             {state.streakDays} days
           </p>
           <p className="text-xs text-[#9BA1AE] mt-1">Under daily ceiling</p>
@@ -315,8 +351,8 @@ export function ShieldDashboard({
       </section>
 
       {/* Monitored Android Apps & Per-App Threshold Rules */}
-      <section className="titanium-card rounded-3xl p-6 sm:p-8">
-        <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
+      <section className="titanium-card rounded-3xl p-5 sm:p-8">
+        <div className="flex flex-wrap items-end justify-between gap-3 mb-5 sm:mb-6">
           <div>
             <h2 className="font-display text-xl font-bold text-white">
               Guarded Android Apps
@@ -335,7 +371,7 @@ export function ShieldDashboard({
           {state.apps.map((app) => (
             <div
               key={app.id}
-              className="py-4 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+              className="py-4 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5"
             >
               <div className="flex items-center gap-3.5 min-w-0">
                 <div
@@ -360,9 +396,9 @@ export function ShieldDashboard({
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between sm:justify-end gap-3 sm:gap-4">
+              <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2.5 sm:gap-4">
                 {/* Threshold Stepper */}
-                <div className="flex items-center gap-1.5 bg-[#181B23] border border-white/[0.08] rounded-xl p-1">
+                <div className="flex items-center gap-1 bg-[#181B23] border border-white/[0.08] rounded-xl p-1">
                   <button
                     type="button"
                     onClick={() => onAdjustAppLimit(app.id, -1)}
@@ -372,7 +408,7 @@ export function ShieldDashboard({
                   >
                     <Minus className="w-4 h-4" aria-hidden="true" />
                   </button>
-                  <span className="font-mono text-xs font-semibold text-white px-2 tabular-nums min-w-[68px] text-center">
+                  <span className="font-mono text-xs font-semibold text-white px-2 tabular-nums min-w-[66px] text-center">
                     {app.limitMinutes}m limit
                   </span>
                   <button

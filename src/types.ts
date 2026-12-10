@@ -63,10 +63,13 @@ export interface MonitoredApp {
   accentHex: string;
 }
 
+export type DisplayFitMode = 'auto' | 'compact' | 'comfort';
+
 export interface AndroidStackPermissions {
   accessibilityService: boolean;
   usageStatsAccess: boolean;
   systemAlertOverlay: boolean;
+  notifications: boolean;
   voiceInterruptEngine: boolean;
 }
 
@@ -140,6 +143,7 @@ export interface GuardianState {
   ttsConfig: TtsProviderSettings;
   screenAwareness: ScreenAwarenessSettings;
   backendUrl: string;
+  displayFitMode: DisplayFitMode;
   apps: MonitoredApp[];
   logs: RoastIntervention[];
 }

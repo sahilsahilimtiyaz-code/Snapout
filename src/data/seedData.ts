@@ -108,10 +108,11 @@ export const INITIAL_GUARDIAN_STATE: GuardianState = {
   streakDays: 6,
   totalMinutesSaved: 215,
   permissions: {
-    accessibilityService: true,
-    usageStatsAccess: true,
-    systemAlertOverlay: true,
-    voiceInterruptEngine: true,
+    accessibilityService: false,
+    usageStatsAccess: false,
+    systemAlertOverlay: false,
+    notifications: false,
+    voiceInterruptEngine: false,
   },
   aiConfig: {
     provider: 'google',
@@ -132,6 +133,7 @@ export const INITIAL_GUARDIAN_STATE: GuardianState = {
     captureIntervalSeconds: 3,
   },
   backendUrl: '',
+  displayFitMode: 'auto',
   apps: [
     {
       id: 'reels',

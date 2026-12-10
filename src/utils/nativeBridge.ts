@@ -1,0 +1,338 @@
+import type { AndroidStackPermissions } from '../types';
+
+export type PermissionKey = keyof AndroidStackPermissions;
+
+export type PermissionEnvironment = 'android-apk' | 'web-browser';
+
+export interface PermissionMeta {
+  key: PermissionKey;
+  title: string;
+  shortTitle: string;
+  detail: string;
+  androidActionLabel: string;
+  webActionLabel: string;
+  androidOnly: boolean;
+}
+
+export const PERMISSION_ORDER: PermissionKey[] = [
+  'notifications',
+  'voiceInterruptEngine',
+  'systemAlertOverlay',
+  'usageStatsAccess',
+  'accessibilityService',
+];
+
+export const PERMISSION_CATALOG: PermissionMeta[] = [
+  {
+    key: 'accessibilityService',
+    title: 'Accessibility Service',
+    shortTitle: 'Accessibility',
+    detail: 'Reads active Reels, Shorts, and TikTok feeds so the AI sees what you are scrolling.',
+    androidActionLabel: 'Enable in Android Accessibility',
+    webActionLabel: 'Android APK Required',
+    androidOnly: true,
+  },
+  {
+    key: 'systemAlertOverlay',
+    title: 'Display Over Other Apps',
+    shortTitle: 'App Overlay',
+    detail: 'Draws the full-screen lock sheet directly over Instagram, YouTube, or TikTok.',
+    androidActionLabel: 'Allow Overlay in Settings',
+    webActionLabel: 'Android APK Required',
+    androidOnly: true,
+  },
+  {
+    key: 'usageStatsAccess',
+    title: 'Usage Stats Access',
+    shortTitle: 'Usage Access',
+    detail: 'Reads live daily screen-time minutes from Android to fuel accurate AI roasts.',
+    androidActionLabel: 'Allow Usage Access',
+    webActionLabel: 'Android APK Required',
+    androidOnly: true,
+  },
+  {
+    key: 'notifications',
+    title: 'Notifications & Alerts',
+    shortTitle: 'Notifications',
+    detail: 'Keeps the foreground guardian active and alerts you before your 10-minute breach.',
+    androidActionLabel: 'Allow Notifications',
+    webActionLabel: 'Allow Browser Alerts',
+    androidOnly: false,
+  },
+  {
+    key: 'voiceInterruptEngine',
+    title: 'Voice & Audio Interrupt',
+    shortTitle: 'Voice & Audio',
+    detail: 'Allows SnapOut to interrupt media audio and speak your live AI roast out loud.',
+    androidActionLabel: 'Allow Audio & Mic',
+    webActionLabel: 'Allow Audio Access',
+    androidOnly: false,
+  },
+];
+
+interface CapacitorSnapOutPlugin {
+  getPermissionStatus: () => Promise<{
+    environment?: string;
+    accessibilityService?: boolean;
+    usageStatsAccess?: boolean;
+    systemAlertOverlay?: boolean;
+    notifications?: boolean;
+    voiceInterruptEngine?: boolean;
+    batteryOptimizationExempt?: boolean;
+  }>;
+  requestRuntimePermissions: () => Promise<{ requestedCount?: number }>;
+  requestPermission: (opts: { permission: string }) => Promise<{ launched?: boolean }>;
+  getLiveForegroundContext: () => Promise<{
+    serviceConnected?: boolean;
+    packageName?: string;
+    activityClass?: string;
+    visibleText?: string;
+    sessionSeconds?: number;
+    todayUsageSecondsByPackage?: Record<string, number>;
+  }>;
+}
+
+interface CapacitorGlobal {
+  isNativePlatform?: () => boolean;
+  getPlatform?: () => string;
+  Plugins?: {
+    SnapOutGuardian?: CapacitorSnapOutPlugin;
+  };
+}
+
+function getNativePlugin(): CapacitorSnapOutPlugin | null {
+  if (typeof window === 'undefined') return null;
+  const cap = (window as unknown as { Capacitor?: CapacitorGlobal }).Capacitor;
+  return cap?.Plugins?.SnapOutGuardian ?? null;
+}
+
+export function detectPermissionEnvironment(): PermissionEnvironment {
+  if (typeof window === 'undefined') return 'web-browser';
+  const cap = (window as unknown as { Capacitor?: CapacitorGlobal }).Capacitor;
+  if (cap?.Plugins?.SnapOutGuardian) {
+    return 'android-apk';
+  }
+  if (cap?.isNativePlatform?.() && cap?.getPlatform?.() === 'android') {
+    return 'android-apk';
+  }
+  return 'web-browser';
+}
+
+export interface RealPermissionSnapshot {
+  environment: PermissionEnvironment;
+  permissions: AndroidStackPermissions;
+  missingKeys: PermissionKey[];
+  allGranted: boolean;
+}
+
+export function getMissingPermissionKeys(
+  permissions: AndroidStackPermissions,
+  environment: PermissionEnvironment
+): PermissionKey[] {
+  return PERMISSION_ORDER.filter((key) => {
+    const meta = PERMISSION_CATALOG.find((item) => item.key === key);
+    if (environment === 'web-browser' && meta?.androidOnly) {
+      return false;
+    }
+    return !permissions[key];
+  });
+}
+
+export async function queryRealPermissions(): Promise<RealPermissionSnapshot> {
+  const plugin = getNativePlugin();
+
+  if (plugin) {
+    try {
+      const native = await plugin.getPermissionStatus();
+      const permissions: AndroidStackPermissions = {
+        accessibilityService: Boolean(native.accessibilityService),
+        usageStatsAccess: Boolean(native.usageStatsAccess),
+        systemAlertOverlay: Boolean(native.systemAlertOverlay),
+        notifications: Boolean(native.notifications),
+        voiceInterruptEngine: Boolean(native.voiceInterruptEngine),
+      };
+      const missingKeys = getMissingPermissionKeys(permissions, 'android-apk');
+      return {
+        environment: 'android-apk',
+        permissions,
+        missingKeys,
+        allGranted: missingKeys.length === 0,
+      };
+    } catch {
+      // Fall through to honest denied state if native bridge failed
+    }
+  }
+
+  // Real Web Browser permission queries (never fake Android system permissions as granted)
+  let notificationsGranted = false;
+  if (typeof window !== 'undefined' && 'Notification' in window) {
+    notificationsGranted = window.Notification.permission === 'granted';
+  }
+
+  let audioGranted = false;
+  if (typeof navigator !== 'undefined' && navigator.permissions?.query) {
+    try {
+      const micStatus = await navigator.permissions.query({
+        name: 'microphone' as PermissionName,
+      });
+      audioGranted = micStatus.state === 'granted';
+    } catch {
+      audioGranted = false;
+    }
+  }
+
+  const permissions: AndroidStackPermissions = {
+    accessibilityService: false,
+    usageStatsAccess: false,
+    systemAlertOverlay: false,
+    notifications: notificationsGranted,
+    voiceInterruptEngine: audioGranted,
+  };
+
+  const missingKeys = getMissingPermissionKeys(permissions, 'web-browser');
+  return {
+    environment: 'web-browser',
+    permissions,
+    missingKeys,
+    allGranted: missingKeys.length === 0,
+  };
+}
+
+export async function requestRealPermission(
+  key: PermissionKey
+): Promise<{ granted: boolean; message: string; snapshot: RealPermissionSnapshot }> {
+  const plugin = getNativePlugin();
+
+  if (plugin) {
+    await plugin.requestPermission({ permission: key });
+    // Give Android runtime dialog / intent a moment; App resume listener will also re-sync
+    await new Promise((resolve) => window.setTimeout(resolve, 350));
+    const snapshot = await queryRealPermissions();
+    const meta = PERMISSION_CATALOG.find((p) => p.key === key);
+    return {
+      granted: snapshot.permissions[key],
+      message: snapshot.permissions[key]
+        ? `${meta?.title ?? key} granted.`
+        : `Complete "${meta?.title ?? key}" in the Android system screen, then return to SnapOut.`,
+      snapshot,
+    };
+  }
+
+  // Real browser permission prompts
+  if (key === 'notifications') {
+    if (typeof window !== 'undefined' && 'Notification' in window) {
+      try {
+        const res = await window.Notification.requestPermission();
+        const snapshot = await queryRealPermissions();
+        return {
+          granted: res === 'granted',
+          message:
+            res === 'granted'
+              ? 'Browser notifications granted.'
+              : 'Notification permission was blocked or dismissed by the browser.',
+          snapshot,
+        };
+      } catch {
+        const snapshot = await queryRealPermissions();
+        return {
+          granted: false,
+          message: 'Browser blocked notification permission request in this context.',
+          snapshot,
+        };
+      }
+    }
+  }
+
+  if (key === 'voiceInterruptEngine') {
+    if (typeof navigator !== 'undefined' && navigator.mediaDevices?.getUserMedia) {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        stream.getTracks().forEach((t) => t.stop());
+        const snapshot = await queryRealPermissions();
+        return {
+          granted: true,
+          message: 'Audio & microphone permission granted by browser.',
+          snapshot: {
+            ...snapshot,
+            permissions: {
+              ...snapshot.permissions,
+              voiceInterruptEngine: true,
+            },
+          },
+        };
+      } catch {
+        const snapshot = await queryRealPermissions();
+        return {
+          granted: false,
+          message: 'Microphone/audio permission was declined or unavailable in this preview frame.',
+          snapshot,
+        };
+      }
+    }
+  }
+
+  const snapshot = await queryRealPermissions();
+  const meta = PERMISSION_CATALOG.find((p) => p.key === key);
+  return {
+    granted: false,
+    message: `${meta?.title ?? key} requires the installed Android APK. Push to GitHub to download SnapOut-latest.apk and grant it natively on Android.`,
+    snapshot,
+  };
+}
+
+export async function requestAllRuntimePermissions(): Promise<{
+  snapshot: RealPermissionSnapshot;
+  message: string;
+}> {
+  const plugin = getNativePlugin();
+  if (plugin) {
+    await plugin.requestRuntimePermissions();
+    await new Promise((resolve) => window.setTimeout(resolve, 450));
+    const snapshot = await queryRealPermissions();
+    const nextSystem = snapshot.missingKeys.find((k) => {
+      const meta = PERMISSION_CATALOG.find((p) => p.key === k);
+      return meta?.androidOnly;
+    });
+    return {
+      snapshot,
+      message: nextSystem
+        ? 'Runtime permissions requested. Now tap each Android system permission below to enable it in Android Settings.'
+        : 'All permissions checked.',
+    };
+  }
+
+  // On web, trigger real browser notification + audio requests sequentially
+  await requestRealPermission('notifications');
+  await requestRealPermission('voiceInterruptEngine');
+  const snapshot = await queryRealPermissions();
+  return {
+    snapshot,
+    message:
+      'Browser permissions checked. Android Accessibility, Overlay, and Usage Access activate automatically when running the installed Android APK.',
+  };
+}
+
+export async function readNativeLiveContext(): Promise<{
+  serviceConnected: boolean;
+  packageName: string;
+  activityClass: string;
+  visibleText: string;
+  sessionSeconds: number;
+  todayUsageSecondsByPackage: Record<string, number>;
+} | null> {
+  const plugin = getNativePlugin();
+  if (!plugin) return null;
+  try {
+    const res = await plugin.getLiveForegroundContext();
+    return {
+      serviceConnected: Boolean(res.serviceConnected),
+      packageName: res.packageName ?? '',
+      activityClass: res.activityClass ?? '',
+      visibleText: res.visibleText ?? '',
+      sessionSeconds: Number(res.sessionSeconds ?? 0),
+      todayUsageSecondsByPackage: res.todayUsageSecondsByPackage ?? {},
+    };
+  } catch {
+    return null;
+  }
+}

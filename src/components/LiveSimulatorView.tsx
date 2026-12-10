@@ -281,7 +281,7 @@ export function LiveSimulatorView({
         setRoastText(roastRes.roastText);
         setRoastLoading(false);
 
-        if (state.permissions.voiceInterruptEngine && state.autoSpeakVoice) {
+        if (state.autoSpeakVoice) {
           setVoiceLoading(true);
           try {
             const ttsRes = await fetchRoastVoice({
@@ -334,7 +334,6 @@ export function LiveSimulatorView({
       state.autoSpeakVoice,
       state.backendUrl,
       state.intensity,
-      state.permissions.voiceInterruptEngine,
       state.personaId,
       state.screenAwareness,
       state.ttsConfig,
@@ -516,11 +515,14 @@ export function LiveSimulatorView({
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
-      {/* Left/Center Column: Authentic Android Phone Viewport */}
-      <div className="lg:col-span-5 flex justify-center">
-        <div className="w-full max-w-[390px] bg-gradient-to-b from-[#1A1D26] to-[#0E1016] border border-white/[0.14] rounded-[38px] p-2.5 shadow-[0_28px_64px_-16px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.08)]">
-          <div className="relative w-full aspect-[9/17.5] min-h-[610px] max-h-[700px] rounded-[28px] overflow-hidden bg-[#0A0B0E]">
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-start">
+      {/* Left/Center Column: Full-Width Native Fit on Mobile, Phone Showcase Frame on Desktop */}
+      <div className="lg:col-span-5 flex justify-center w-full">
+        <div className="w-full lg:max-w-[390px] lg:bg-gradient-to-b lg:from-[#1A1D26] lg:to-[#0E1016] lg:border lg:border-white/[0.14] rounded-3xl lg:rounded-[38px] p-0 lg:p-2.5 lg:shadow-[0_28px_64px_-16px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.08)]">
+          <div
+            data-testid="live-feed-viewport"
+            className="relative w-full h-[var(--sim-height,520px)] lg:h-auto lg:aspect-[9/17.5] lg:min-h-[610px] lg:max-h-[700px] rounded-3xl lg:rounded-[28px] overflow-hidden bg-[#0A0B0E] border border-white/[0.1] lg:border-0"
+          >
             {/* Android Top Status Bar */}
             <div className="absolute top-0 inset-x-0 z-20 px-4 pt-3 pb-2 flex items-center justify-between text-[11px] font-medium text-white bg-gradient-to-b from-black/75 to-transparent">
               <span className="font-mono tabular-nums">10:42</span>

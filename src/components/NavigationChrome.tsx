@@ -95,26 +95,28 @@ export function MobileTopBar({
   };
 
   return (
-    <header className="md:hidden sticky top-0 z-30 flex items-center justify-between gap-4 px-4 h-[52px] bg-[#0A0B0E]/88 backdrop-blur-xl border-b border-white/[0.08]">
-      <div className="flex items-center gap-2 min-w-0">
-        <Flame className="w-5 h-5 text-[#FF4D1C] shrink-0" aria-hidden="true" />
-        <span className="font-display text-base font-bold tracking-tight text-white truncate">
-          {titleMap[activeTab]}
-        </span>
-      </div>
+    <header className="md:hidden sticky top-0 z-30 safe-top safe-x bg-[#0A0B0E]/90 backdrop-blur-xl border-b border-white/[0.08]">
+      <div className="flex items-center justify-between gap-3 px-4 h-[52px]">
+        <div className="flex items-center gap-2 min-w-0">
+          <Flame className="w-5 h-5 text-[#FF4D1C] shrink-0" aria-hidden="true" />
+          <span className="font-display text-base font-bold tracking-tight text-white truncate">
+            {titleMap[activeTab]}
+          </span>
+        </div>
 
-      <motion.button
-        type="button"
-        whileTap={{ scale: 0.95 }}
-        onClick={onQuickTest}
-        className="px-3.5 min-h-[38px] rounded-xl bg-[#FF4D1C] text-white text-xs font-semibold whitespace-nowrap shrink-0"
-      >
-        {activeTab === 'simulator'
-          ? shieldArmed
-            ? 'Shield Armed'
-            : 'Shield Off'
-          : 'Test Lock'}
-      </motion.button>
+        <motion.button
+          type="button"
+          whileTap={{ scale: 0.95 }}
+          onClick={onQuickTest}
+          className="px-3.5 min-h-[38px] rounded-xl bg-[#FF4D1C] text-white text-xs font-semibold whitespace-nowrap shrink-0"
+        >
+          {activeTab === 'simulator'
+            ? shieldArmed
+              ? 'Shield Armed'
+              : 'Shield Off'
+            : 'Test Lock'}
+        </motion.button>
+      </div>
     </header>
   );
 }
@@ -126,36 +128,38 @@ export function MobileBottomNav({
   return (
     <nav
       aria-label="Mobile navigation"
-      className="md:hidden fixed bottom-0 inset-x-0 z-40 h-16 bg-[#0E1015]/92 backdrop-blur-xl border-t border-white/[0.08] grid grid-cols-5 items-center px-1"
+      className="md:hidden fixed bottom-0 inset-x-0 z-40 safe-bottom safe-x bg-[#0E1015]/94 backdrop-blur-xl border-t border-white/[0.08]"
     >
-      {NAV_ITEMS.map((item) => {
-        const Icon = item.icon;
-        const isActive = activeTab === item.id;
-        return (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => onSelectTab(item.id)}
-            aria-current={isActive ? 'page' : undefined}
-            className={`relative flex flex-col items-center justify-center min-h-[48px] gap-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4D1C] rounded-lg ${
-              isActive ? 'text-[#FF4D1C]' : 'text-[#8A91A0] hover:text-white'
-            }`}
-          >
-            {isActive && (
-              <motion.span
-                layoutId="mobile-nav-indicator"
-                transition={{ type: 'spring', stiffness: 500, damping: 36 }}
-                aria-hidden="true"
-                className="absolute top-0 inset-x-3 h-0.5 bg-[#FF4D1C] rounded-full"
-              />
-            )}
-            <Icon className="w-5 h-5" strokeWidth={isActive ? 2.4 : 1.8} aria-hidden="true" />
-            <span className="text-[10px] font-medium tracking-tight whitespace-nowrap">
-              {item.mobileLabel}
-            </span>
-          </button>
-        );
-      })}
+      <div className="h-[60px] grid grid-cols-5 items-center px-1">
+        {NAV_ITEMS.map((item) => {
+          const Icon = item.icon;
+          const isActive = activeTab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => onSelectTab(item.id)}
+              aria-current={isActive ? 'page' : undefined}
+              className={`relative flex flex-col items-center justify-center min-h-[48px] gap-0.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4D1C] rounded-lg ${
+                isActive ? 'text-[#FF4D1C]' : 'text-[#8A91A0] hover:text-white'
+              }`}
+            >
+              {isActive && (
+                <motion.span
+                  layoutId="mobile-nav-indicator"
+                  transition={{ type: 'spring', stiffness: 500, damping: 36 }}
+                  aria-hidden="true"
+                  className="absolute top-0 inset-x-3 h-0.5 bg-[#FF4D1C] rounded-full"
+                />
+              )}
+              <Icon className="w-5 h-5" strokeWidth={isActive ? 2.4 : 1.8} aria-hidden="true" />
+              <span className="text-[10px] font-medium tracking-tight whitespace-nowrap">
+                {item.mobileLabel}
+              </span>
+            </button>
+          );
+        })}
+      </div>
     </nav>
   );
 }

@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import type {
   AiProviderSettings,
-  AndroidStackPermissions,
   ChallengeMode,
+  DisplayFitMode,
   GuardianState,
   NavTab,
   RoastIntensity,
@@ -15,11 +15,22 @@ import type {
 import { loadGuardianState, saveGuardianState } from './utils/storage';
 import { recordInterventionOutcome } from './utils/guardianLogic';
 import {
+  detectPermissionEnvironment,
+  type PermissionEnvironment,
+  type PermissionKey,
+  queryRealPermissions,
+  readNativeLiveContext,
+  requestAllRuntimePermissions,
+  requestRealPermission,
+} from './utils/nativeBridge';
+import { useAdaptiveViewport } from './hooks/useAdaptiveViewport';
+import {
   DesktopTopBar,
   MobileBottomNav,
   MobileTopBar,
 } from './components/NavigationChrome';
 import { SplashScreen } from './components/SplashScreen';
+import { PermissionPromptModal } from './components/PermissionPromptModal';
 import { ShieldDashboard } from './components/ShieldDashboard';
 import { LiveSimulatorView } from './components/LiveSimulatorView';
 import { VoiceStudioView } from './components/VoiceStudioView';
@@ -38,13 +49,132 @@ export default function App() {
   const [simulatorAppId, setSimulatorAppId] = useState<string>('reels');
   const [showSplash, setShowSplash] = useState<boolean>(() => !shouldSkipSplash());
 
+  // Real OS / browser permission state
+  const [permissionEnv, setPermissionEnv] = useState<PermissionEnvironment>(() =>
+    detectPermissionEnvironment()
+  );
+  const [permissionModalOpen, setPermissionModalOpen] = useState(false);
+  const [permissionBusyKey, setPermissionBusyKey] = useState<PermissionKey | 'all' | null>(null);
+  const [permissionNotice, setPermissionNotice] = useState<string | null>(null);
+  const promptedOnceRef = useRef(false);
+
+  // Adaptive mobile screen sizing hook (listens to visualViewport + orientationchange)
+  const viewportMetrics = useAdaptiveViewport(state.displayFitMode);
+
   useEffect(() => {
     saveGuardianState(state);
   }, [state]);
 
+  const syncRealPermissions = useCallback(async () => {
+    const snap = await queryRealPermissions();
+    setPermissionEnv(snap.environment);
+    setState((prev) => ({
+      ...prev,
+      permissions: snap.permissions,
+    }));
+
+    // On native Android APK, pull real UsageStats screen-time if Usage Access is granted
+    if (snap.environment === 'android-apk' && snap.permissions.usageStatsAccess) {
+      const live = await readNativeLiveContext();
+      if (live && Object.keys(live.todayUsageSecondsByPackage).length > 0) {
+        setState((prev) => ({
+          ...prev,
+          apps: prev.apps.map((app) => {
+            const realSec = live.todayUsageSecondsByPackage[app.packageName];
+            return typeof realSec === 'number' && realSec >= 0
+              ? { ...app, todaySeconds: Math.round(realSec) }
+              : app;
+          }),
+        }));
+      }
+    }
+
+    return snap;
+  }, []);
+
+  // Query real OS / browser permissions on mount + whenever user returns from Android Settings
+  useEffect(() => {
+    void syncRealPermissions();
+
+    const handleResume = () => {
+      if (document.visibilityState === 'visible') {
+        void syncRealPermissions();
+      }
+    };
+    const handleFocus = () => {
+      void syncRealPermissions();
+    };
+
+    document.addEventListener('visibilitychange', handleResume);
+    window.addEventListener('focus', handleFocus);
+    document.addEventListener('resume', handleFocus);
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleResume);
+      window.removeEventListener('focus', handleFocus);
+      document.removeEventListener('resume', handleFocus);
+    };
+  }, [syncRealPermissions]);
+
+  // Automatically prompt for real permissions once right after splash completes if any are missing
+  useEffect(() => {
+    if (showSplash || promptedOnceRef.current || shouldSkipSplash()) return;
+    promptedOnceRef.current = true;
+
+    void syncRealPermissions().then((snap) => {
+      if (!snap.allGranted) {
+        setPermissionModalOpen(true);
+      }
+    });
+  }, [showSplash, syncRealPermissions]);
+
   const handleSplashComplete = useCallback(() => {
     setShowSplash(false);
   }, []);
+
+  const handleRequestPermission = useCallback(async (key: PermissionKey) => {
+    setPermissionBusyKey(key);
+    setPermissionNotice(null);
+    try {
+      const result = await requestRealPermission(key);
+      setPermissionEnv(result.snapshot.environment);
+      setState((prev) => ({
+        ...prev,
+        permissions: result.snapshot.permissions,
+      }));
+      setPermissionNotice(result.message);
+    } finally {
+      setPermissionBusyKey(null);
+    }
+  }, []);
+
+  const handleRequestAllPermissions = useCallback(async () => {
+    setPermissionBusyKey('all');
+    setPermissionNotice(null);
+    try {
+      const result = await requestAllRuntimePermissions();
+      setPermissionEnv(result.snapshot.environment);
+      setState((prev) => ({
+        ...prev,
+        permissions: result.snapshot.permissions,
+      }));
+      setPermissionNotice(result.message);
+    } finally {
+      setPermissionBusyKey(null);
+    }
+  }, []);
+
+  const handleRefreshPermissions = useCallback(() => {
+    setPermissionNotice(null);
+    void syncRealPermissions().then((snap) => {
+      const count = Object.values(snap.permissions).filter(Boolean).length;
+      setPermissionNotice(
+        snap.allGranted
+          ? 'All required permissions are granted.'
+          : `${count} of ${Object.keys(snap.permissions).length} permissions currently granted.`
+      );
+    });
+  }, [syncRealPermissions]);
 
   const handleToggleShield = () => {
     setState((prev) => ({ ...prev, shieldArmed: !prev.shieldArmed }));
@@ -52,16 +182,6 @@ export default function App() {
 
   const handleArmShield = () => {
     setState((prev) => ({ ...prev, shieldArmed: true }));
-  };
-
-  const handleTogglePermission = (key: keyof AndroidStackPermissions) => {
-    setState((prev) => ({
-      ...prev,
-      permissions: {
-        ...prev.permissions,
-        [key]: !prev.permissions[key],
-      },
-    }));
   };
 
   const handleToggleApp = (appId: string) => {
@@ -125,11 +245,27 @@ export default function App() {
     setState((prev) => ({ ...prev, backendUrl }));
   };
 
+  const handleUpdateDisplayFitMode = (displayFitMode: DisplayFitMode) => {
+    setState((prev) => ({ ...prev, displayFitMode }));
+  };
+
   return (
     <MotionConfig reducedMotion="user">
       <SplashScreen visible={showSplash} onComplete={handleSplashComplete} />
 
-      <div className="min-h-screen bg-[#0A0B0E] text-[#F4F5F7] flex flex-col">
+      <PermissionPromptModal
+        open={permissionModalOpen}
+        environment={permissionEnv}
+        permissions={state.permissions}
+        busyKey={permissionBusyKey}
+        statusMessage={permissionNotice}
+        onRequestSingle={(key) => void handleRequestPermission(key)}
+        onRequestAll={() => void handleRequestAllPermissions()}
+        onRefresh={handleRefreshPermissions}
+        onClose={() => setPermissionModalOpen(false)}
+      />
+
+      <div className="min-h-[var(--app-height,100dvh)] bg-[#0A0B0E] text-[#F4F5F7] flex flex-col w-full overflow-x-clip">
         <DesktopTopBar
           activeTab={activeTab}
           onSelectTab={setActiveTab}
@@ -143,7 +279,7 @@ export default function App() {
           onQuickTest={handleQuickTest}
         />
 
-        <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-10 py-6 sm:py-8 pb-24 md:pb-12">
+        <main className="flex-1 w-full max-w-6xl mx-auto px-3.5 sm:px-6 lg:px-10 py-4 sm:py-8 pb-[calc(5.25rem+env(safe-area-inset-bottom,0px))] md:pb-12 safe-x">
           <AnimatePresence mode="wait">
             <motion.div
               key={activeTab}
@@ -155,8 +291,13 @@ export default function App() {
               {activeTab === 'shield' && (
                 <ShieldDashboard
                   state={state}
+                  permissionEnv={permissionEnv}
+                  permissionBusyKey={permissionBusyKey}
+                  permissionNotice={permissionNotice}
                   onToggleShield={handleToggleShield}
-                  onTogglePermission={handleTogglePermission}
+                  onRequestPermission={(key) => void handleRequestPermission(key)}
+                  onOpenPermissionModal={() => setPermissionModalOpen(true)}
+                  onRefreshPermissions={handleRefreshPermissions}
                   onToggleApp={handleToggleApp}
                   onAdjustAppLimit={handleAdjustAppLimit}
                   onLaunchSimulator={handleLaunchSimulator}
@@ -206,10 +347,12 @@ export default function App() {
               {activeTab === 'settings' && (
                 <SettingsView
                   state={state}
+                  viewportMetrics={viewportMetrics}
                   onUpdateAiConfig={handleUpdateAiConfig}
                   onUpdateTtsConfig={handleUpdateTtsConfig}
                   onUpdateScreenAwareness={handleUpdateScreenAwareness}
                   onUpdateBackendUrl={handleUpdateBackendUrl}
+                  onUpdateDisplayFitMode={handleUpdateDisplayFitMode}
                   onOpenLiveTest={() => setActiveTab('simulator')}
                 />
               )}

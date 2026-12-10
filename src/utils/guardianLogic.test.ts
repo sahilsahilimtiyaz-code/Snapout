@@ -39,16 +39,18 @@ test('getStackReadiness reports accurate Android permission readiness', () => {
     accessibilityService: true,
     usageStatsAccess: true,
     systemAlertOverlay: false,
+    notifications: true,
     voiceInterruptEngine: true,
   });
-  assert.equal(partial.readyCount, 3);
-  assert.equal(partial.totalCount, 4);
+  assert.equal(partial.readyCount, 4);
+  assert.equal(partial.totalCount, 5);
   assert.equal(partial.allReady, false);
 
   const full = getStackReadiness({
     accessibilityService: true,
     usageStatsAccess: true,
     systemAlertOverlay: true,
+    notifications: true,
     voiceInterruptEngine: true,
   });
   assert.equal(full.allReady, true);
@@ -129,6 +131,7 @@ test('recordInterventionOutcome appends roast log and updates app metrics', () =
       accessibilityService: true,
       usageStatsAccess: true,
       systemAlertOverlay: true,
+      notifications: true,
       voiceInterruptEngine: true,
     },
     aiConfig: {
@@ -150,6 +153,7 @@ test('recordInterventionOutcome appends roast log and updates app metrics', () =
       captureIntervalSeconds: 3,
     },
     backendUrl: '',
+    displayFitMode: 'auto',
     apps: [
       {
         id: 'reels',

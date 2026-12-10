@@ -70,7 +70,6 @@ export function loadGuardianState(): GuardianState {
       ...parsed,
       permissions: {
         ...INITIAL_GUARDIAN_STATE.permissions,
-        ...parsed.permissions,
       },
       aiConfig: {
         ...INITIAL_GUARDIAN_STATE.aiConfig,
@@ -89,6 +88,12 @@ export function loadGuardianState(): GuardianState {
         ...(parsed.screenAwareness ?? {}),
       },
       backendUrl: typeof parsed.backendUrl === 'string' ? parsed.backendUrl : '',
+      displayFitMode:
+        parsed.displayFitMode === 'compact' ||
+        parsed.displayFitMode === 'comfort' ||
+        parsed.displayFitMode === 'auto'
+          ? parsed.displayFitMode
+          : 'auto',
       apps: parsed.apps.length > 0 ? parsed.apps : INITIAL_GUARDIAN_STATE.apps,
       logs: Array.isArray(parsed.logs) ? parsed.logs : INITIAL_GUARDIAN_STATE.logs,
     };
