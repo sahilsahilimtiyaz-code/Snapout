@@ -49,19 +49,18 @@ export function SplashScreen({ visible, onComplete }: SplashScreenProps) {
           initial={{ opacity: 1 }}
           exit={{
             opacity: 0,
-            scale: 1.03,
-            filter: 'blur(8px)',
-            transition: { duration: 0.42, ease: [0.16, 1, 0.3, 1] },
+            scale: 1.025,
+            transition: { duration: 0.32, ease: [0.16, 1, 0.3, 1] },
           }}
           className="fixed inset-0 z-50 bg-[#07080B] flex flex-col items-center justify-center px-6 select-none overflow-hidden"
         >
           {/* Subtle architectural warm ember aura behind emblem */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute w-[360px] h-[360px] rounded-full opacity-35 blur-3xl ember-breathe"
+            className="pointer-events-none absolute w-[420px] h-[420px] rounded-full ember-breathe"
             style={{
               background:
-                'radial-gradient(circle, rgba(255,77,28,0.34) 0%, rgba(255,122,48,0.10) 42%, rgba(7,8,11,0) 72%)',
+                'radial-gradient(circle, rgba(255,77,28,0.22) 0%, rgba(255,122,48,0.07) 38%, rgba(7,8,11,0) 70%)',
             }}
           />
 

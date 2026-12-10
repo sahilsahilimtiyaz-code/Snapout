@@ -6,6 +6,7 @@ import {
   Brain,
   Check,
   CheckCircle2,
+  ClipboardPaste,
   Eye,
   EyeOff,
   GitBranch,
@@ -36,6 +37,7 @@ import {
   validateTtsProviderConfig,
 } from '../utils/providerConfig';
 import { fetchRoastVoice, testAiProviderConnection } from '../utils/api';
+import { readClipboardText } from '../utils/nativeBridge';
 
 interface SettingsViewProps {
   state: GuardianState;
@@ -195,6 +197,20 @@ export function SettingsView({
         [state.ttsConfig.provider]: value,
       },
     });
+  };
+
+  const handlePasteIntoField = async (target: 'aiKey' | 'ttsKey' | 'ttsVoiceId') => {
+    const pasted = await readClipboardText();
+    if (!pasted) return;
+    const cleaned = pasted.trim();
+    if (!cleaned) return;
+    if (target === 'aiKey') {
+      handleUpdateAiKey(cleaned);
+    } else if (target === 'ttsKey') {
+      handleUpdateTtsKey(cleaned);
+    } else {
+      handleUpdateTtsVoiceId(cleaned);
+    }
   };
 
   const handleSaveBackendUrl = () => {
@@ -362,24 +378,37 @@ export function SettingsView({
             <div className="space-y-4 pt-2 border-t border-white/[0.08]">
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <label
-                    htmlFor="ai-provider-key"
-                    className="text-xs font-semibold text-[#D1D5DF]"
-                  >
-                    {selectedAiEntry.label} API Key{' '}
-                    {selectedAiEntry.requiresKey ? '(Required)' : '(Optional override)'}
-                  </label>
-                  <span className="font-mono text-[11px] text-[#8E95A4] truncate max-w-[230px]">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <label
+                      htmlFor="ai-provider-key"
+                      className="text-xs font-semibold text-[#D1D5DF] truncate"
+                    >
+                      {selectedAiEntry.label} API Key{' '}
+                      {selectedAiEntry.requiresKey ? '(Required)' : '(Optional)'}
+                    </label>
+                    {state.aiConfig.apiKey.trim().length > 0 && (
+                      <span
+                        data-testid="ai-key-saved-status"
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#86EFAC] shrink-0"
+                      >
+                        <Check className="w-3 h-3" aria-hidden="true" />
+                        Saved
+                      </span>
+                    )}
+                  </div>
+                  <span className="font-mono text-[11px] text-[#8E95A4] truncate max-w-[180px] hidden sm:inline">
                     {selectedAiEntry.endpointDisplay}
                   </span>
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <div className="relative flex-1">
+                  <div className="relative flex-1 min-w-0">
                     <input
                       id="ai-provider-key"
                       type={showAiKey ? 'text' : 'password'}
                       autoComplete="off"
+                      autoCorrect="off"
+                      autoCapitalize="none"
                       spellCheck={false}
                       value={state.aiConfig.apiKey}
                       onChange={(e) => handleUpdateAiKey(e.target.value)}
@@ -400,19 +429,29 @@ export function SettingsView({
                     </button>
                   </div>
 
+                  <button
+                    type="button"
+                    onClick={() => void handlePasteIntoField('aiKey')}
+                    aria-label="Paste AI API key from clipboard"
+                    className="min-h-[44px] px-3 rounded-xl bg-[#181B23] hover:bg-[#232735] border border-white/[0.1] inline-flex items-center gap-1.5 text-xs font-semibold text-[#CBD0DB] hover:text-white transition-colors shrink-0"
+                  >
+                    <ClipboardPaste className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Paste</span>
+                  </button>
+
                   {state.aiConfig.apiKey && (
                     <button
                       type="button"
                       onClick={() => handleUpdateAiKey('')}
                       aria-label="Clear AI API key"
-                      className="min-h-[44px] min-w-[44px] rounded-xl bg-[#181B23] border border-white/[0.08] flex items-center justify-center text-[#9BA1AE] hover:text-white transition-colors"
+                      className="min-h-[44px] min-w-[44px] rounded-xl bg-[#181B23] border border-white/[0.08] flex items-center justify-center text-[#9BA1AE] hover:text-white transition-colors shrink-0"
                     >
                       <Trash2 className="w-4 h-4" aria-hidden="true" />
                     </button>
                   )}
                 </div>
                 <p className="text-[11px] text-[#8E95A4]">
-                  Each provider keeps its own isolated key in this session only and connects exclusively to {selectedAiEntry.vendor}.
+                  Saved privately on this device per provider and sent exclusively to {selectedAiEntry.vendor}.
                 </p>
               </div>
 
@@ -548,23 +587,36 @@ export function SettingsView({
               <div className="space-y-4 pt-2 border-t border-white/[0.08]">
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2">
-                    <label
-                      htmlFor="tts-provider-key"
-                      className="text-xs font-semibold text-[#D1D5DF]"
-                    >
-                      {selectedTtsEntry.label} API Key
-                    </label>
-                    <span className="font-mono text-[11px] text-[#8E95A4] truncate max-w-[230px]">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <label
+                        htmlFor="tts-provider-key"
+                        className="text-xs font-semibold text-[#D1D5DF] truncate"
+                      >
+                        {selectedTtsEntry.label} API Key
+                      </label>
+                      {state.ttsConfig.apiKey.trim().length > 0 && (
+                        <span
+                          data-testid="tts-key-saved-status"
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#86EFAC] shrink-0"
+                        >
+                          <Check className="w-3 h-3" aria-hidden="true" />
+                          Saved
+                        </span>
+                      )}
+                    </div>
+                    <span className="font-mono text-[11px] text-[#8E95A4] truncate max-w-[180px] hidden sm:inline">
                       {selectedTtsEntry.endpointDisplay}
                     </span>
                   </div>
 
                   <div className="flex items-center gap-2">
-                    <div className="relative flex-1">
+                    <div className="relative flex-1 min-w-0">
                       <input
                         id="tts-provider-key"
                         type={showTtsKey ? 'text' : 'password'}
                         autoComplete="off"
+                        autoCorrect="off"
+                        autoCapitalize="none"
                         spellCheck={false}
                         value={state.ttsConfig.apiKey}
                         onChange={(e) => handleUpdateTtsKey(e.target.value)}
@@ -585,12 +637,22 @@ export function SettingsView({
                       </button>
                     </div>
 
+                    <button
+                      type="button"
+                      onClick={() => void handlePasteIntoField('ttsKey')}
+                      aria-label="Paste TTS API key from clipboard"
+                      className="min-h-[44px] px-3 rounded-xl bg-[#181B23] hover:bg-[#232735] border border-white/[0.1] inline-flex items-center gap-1.5 text-xs font-semibold text-[#CBD0DB] hover:text-white transition-colors shrink-0"
+                    >
+                      <ClipboardPaste className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Paste</span>
+                    </button>
+
                     {state.ttsConfig.apiKey && (
                       <button
                         type="button"
                         onClick={() => handleUpdateTtsKey('')}
                         aria-label="Clear TTS API key"
-                        className="min-h-[44px] min-w-[44px] rounded-xl bg-[#181B23] border border-white/[0.08] flex items-center justify-center text-[#9BA1AE] hover:text-white transition-colors"
+                        className="min-h-[44px] min-w-[44px] rounded-xl bg-[#181B23] border border-white/[0.08] flex items-center justify-center text-[#9BA1AE] hover:text-white transition-colors shrink-0"
                       >
                         <Trash2 className="w-4 h-4" aria-hidden="true" />
                       </button>
@@ -600,23 +662,47 @@ export function SettingsView({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <label
-                      htmlFor="tts-voice-id"
-                      className="text-xs font-semibold text-[#D1D5DF]"
-                    >
-                      {state.ttsConfig.provider === 'fish-audio'
-                        ? 'Fish Audio Voice / Reference ID'
-                        : 'ElevenLabs Voice ID'}
-                    </label>
-                    <input
-                      id="tts-voice-id"
-                      type="text"
-                      autoComplete="off"
-                      value={state.ttsConfig.voiceId}
-                      onChange={(e) => handleUpdateTtsVoiceId(e.target.value)}
-                      placeholder={selectedTtsEntry.voiceIdPlaceholder}
-                      className="w-full min-h-[44px] bg-[#0A0B0E] border border-white/[0.12] focus:border-[#FF4D1C] rounded-xl px-3.5 py-2.5 text-sm font-mono text-white placeholder:text-[#6B7280] focus:outline-none transition-colors"
-                    />
+                    <div className="flex items-center justify-between gap-2">
+                      <label
+                        htmlFor="tts-voice-id"
+                        className="text-xs font-semibold text-[#D1D5DF] truncate"
+                      >
+                        {state.ttsConfig.provider === 'fish-audio'
+                          ? 'Fish Audio Voice / Reference ID'
+                          : 'ElevenLabs Voice ID'}
+                      </label>
+                      {state.ttsConfig.voiceId.trim().length > 0 && (
+                        <span
+                          data-testid="tts-voice-saved-status"
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#86EFAC] shrink-0"
+                        >
+                          <Check className="w-3 h-3" aria-hidden="true" />
+                          Saved
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <input
+                        id="tts-voice-id"
+                        type="text"
+                        autoComplete="off"
+                        autoCorrect="off"
+                        autoCapitalize="none"
+                        spellCheck={false}
+                        value={state.ttsConfig.voiceId}
+                        onChange={(e) => handleUpdateTtsVoiceId(e.target.value)}
+                        placeholder={selectedTtsEntry.voiceIdPlaceholder}
+                        className="flex-1 min-w-0 min-h-[44px] bg-[#0A0B0E] border border-white/[0.12] focus:border-[#FF4D1C] rounded-xl px-3.5 py-2.5 text-sm font-mono text-white placeholder:text-[#6B7280] focus:outline-none transition-colors"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => void handlePasteIntoField('ttsVoiceId')}
+                        aria-label="Paste Voice ID from clipboard"
+                        className="min-h-[44px] px-3 rounded-xl bg-[#181B23] hover:bg-[#232735] border border-white/[0.1] inline-flex items-center gap-1 text-xs font-semibold text-[#CBD0DB] hover:text-white transition-colors shrink-0"
+                      >
+                        <ClipboardPaste className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
                   </div>
 
                   <div className="space-y-2">
@@ -630,6 +716,9 @@ export function SettingsView({
                       id="tts-model-id"
                       type="text"
                       autoComplete="off"
+                      autoCorrect="off"
+                      autoCapitalize="none"
+                      spellCheck={false}
                       value={state.ttsConfig.modelId}
                       onChange={(e) => handleUpdateTtsModelId(e.target.value)}
                       placeholder={selectedTtsEntry.defaultModelId}
@@ -751,13 +840,12 @@ export function SettingsView({
                   })
                 }
                 className={`w-12 h-7 rounded-full p-1 transition-colors shrink-0 flex items-center ${
-                  state.screenAwareness.enabled
-                    ? 'bg-[#FF4D1C] justify-end'
-                    : 'bg-[#252936] justify-start'
+                  state.screenAwareness.enabled ? 'bg-[#FF4D1C]' : 'bg-[#252936]'
                 }`}
               >
                 <motion.span
-                  layout
+                  initial={false}
+                  animate={{ x: state.screenAwareness.enabled ? 20 : 0 }}
                   transition={SPRING_THUMB}
                   className="block w-5 h-5 rounded-full bg-white shadow-sm"
                 />
@@ -813,13 +901,12 @@ export function SettingsView({
                         })
                       }
                       className={`w-11 h-6 rounded-full p-0.5 transition-colors shrink-0 disabled:opacity-35 flex items-center ${
-                        checked
-                          ? 'bg-[#FF4D1C] justify-end'
-                          : 'bg-[#252936] justify-start'
+                        checked ? 'bg-[#FF4D1C]' : 'bg-[#252936]'
                       }`}
                     >
                       <motion.span
-                        layout
+                        initial={false}
+                        animate={{ x: checked ? 20 : 0 }}
                         transition={SPRING_THUMB}
                         className="block w-5 h-5 rounded-full bg-white shadow-sm"
                       />

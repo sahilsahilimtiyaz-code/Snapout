@@ -252,13 +252,12 @@ export function VoiceStudioView({
                 aria-label="Toggle auto-speak interrupt on lock"
                 onClick={onToggleAutoSpeak}
                 className={`w-12 h-7 rounded-full p-1 transition-colors shrink-0 flex items-center ${
-                  state.autoSpeakVoice
-                    ? 'bg-[#FF4D1C] justify-end'
-                    : 'bg-[#252936] justify-start'
+                  state.autoSpeakVoice ? 'bg-[#FF4D1C]' : 'bg-[#252936]'
                 }`}
               >
                 <motion.span
-                  layout
+                  initial={false}
+                  animate={{ x: state.autoSpeakVoice ? 20 : 0 }}
                   transition={SPRING_THUMB}
                   className="block w-5 h-5 rounded-full bg-white shadow-sm"
                 />

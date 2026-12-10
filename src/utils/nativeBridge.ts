@@ -90,6 +90,9 @@ interface CapacitorSnapOutPlugin {
     sessionSeconds?: number;
     todayUsageSecondsByPackage?: Record<string, number>;
   }>;
+  saveProviderSecrets?: (opts: { payload: string }) => Promise<{ saved?: boolean }>;
+  loadProviderSecrets?: () => Promise<{ payload?: string }>;
+  getClipboardText?: () => Promise<{ text?: string }>;
 }
 
 interface CapacitorGlobal {
@@ -335,4 +338,49 @@ export async function readNativeLiveContext(): Promise<{
   } catch {
     return null;
   }
+}
+
+export async function saveNativeProviderSecrets(payload: string): Promise<void> {
+  const plugin = getNativePlugin();
+  if (!plugin?.saveProviderSecrets) return;
+  try {
+    await plugin.saveProviderSecrets({ payload });
+  } catch {
+    // Ignore native storage errors
+  }
+}
+
+export async function loadNativeProviderSecrets(): Promise<string | null> {
+  const plugin = getNativePlugin();
+  if (!plugin?.loadProviderSecrets) return null;
+  try {
+    const res = await plugin.loadProviderSecrets();
+    return typeof res?.payload === 'string' && res.payload.trim() ? res.payload : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function readClipboardText(): Promise<string | null> {
+  const plugin = getNativePlugin();
+  if (plugin?.getClipboardText) {
+    try {
+      const res = await plugin.getClipboardText();
+      if (typeof res?.text === 'string' && res.text.length > 0) {
+        return res.text;
+      }
+    } catch {
+      // Fall through to browser Clipboard API
+    }
+  }
+
+  if (typeof navigator !== 'undefined' && navigator.clipboard?.readText) {
+    try {
+      const text = await navigator.clipboard.readText();
+      return text || null;
+    } catch {
+      return null;
+    }
+  }
+  return null;
 }

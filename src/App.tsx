@@ -12,16 +12,23 @@ import type {
   ScreenAwarenessSettings,
   TtsProviderSettings,
 } from './types';
-import { loadGuardianState, saveGuardianState } from './utils/storage';
+import {
+  loadGuardianState,
+  mergeNativeSecretsIntoState,
+  saveGuardianState,
+  serializeSecretsPayload,
+} from './utils/storage';
 import { recordInterventionOutcome } from './utils/guardianLogic';
 import {
   detectPermissionEnvironment,
+  loadNativeProviderSecrets,
   type PermissionEnvironment,
   type PermissionKey,
   queryRealPermissions,
   readNativeLiveContext,
   requestAllRuntimePermissions,
   requestRealPermission,
+  saveNativeProviderSecrets,
 } from './utils/nativeBridge';
 import { useAdaptiveViewport } from './hooks/useAdaptiveViewport';
 import {
@@ -57,35 +64,94 @@ export default function App() {
   const [permissionBusyKey, setPermissionBusyKey] = useState<PermissionKey | 'all' | null>(null);
   const [permissionNotice, setPermissionNotice] = useState<string | null>(null);
   const promptedOnceRef = useRef(false);
+  const latestStateRef = useRef<GuardianState>(state);
+  latestStateRef.current = state;
 
-  // Adaptive mobile screen sizing hook (listens to visualViewport + orientationchange)
+  // Adaptive mobile screen sizing hook (stable across keyboard open/close)
   const viewportMetrics = useAdaptiveViewport(state.displayFitMode);
 
+  // Hydrate Android OS-private SharedPreferences backup once on mount
   useEffect(() => {
-    saveGuardianState(state);
+    let active = true;
+    void loadNativeProviderSecrets().then((payload) => {
+      if (!active || !payload) return;
+      setState((prev) => mergeNativeSecretsIntoState(prev, payload));
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Debounced persistence (avoids keystroke lag) + immediate flush on app background/close
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      saveGuardianState(state);
+      void saveNativeProviderSecrets(serializeSecretsPayload(state));
+    }, 180);
+    return () => window.clearTimeout(timer);
   }, [state]);
+
+  useEffect(() => {
+    const flushState = () => {
+      const current = latestStateRef.current;
+      saveGuardianState(current);
+      void saveNativeProviderSecrets(serializeSecretsPayload(current));
+    };
+    const handleVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        flushState();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('pagehide', flushState);
+    window.addEventListener('beforeunload', flushState);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('pagehide', flushState);
+      window.removeEventListener('beforeunload', flushState);
+    };
+  }, []);
 
   const syncRealPermissions = useCallback(async () => {
     const snap = await queryRealPermissions();
-    setPermissionEnv(snap.environment);
-    setState((prev) => ({
-      ...prev,
-      permissions: snap.permissions,
-    }));
+    setPermissionEnv((prev) => (prev === snap.environment ? prev : snap.environment));
+    setState((prev) => {
+      const p = prev.permissions;
+      const n = snap.permissions;
+      if (
+        p.accessibilityService === n.accessibilityService &&
+        p.usageStatsAccess === n.usageStatsAccess &&
+        p.systemAlertOverlay === n.systemAlertOverlay &&
+        p.notifications === n.notifications &&
+        p.voiceInterruptEngine === n.voiceInterruptEngine
+      ) {
+        return prev;
+      }
+      return {
+        ...prev,
+        permissions: n,
+      };
+    });
 
     // On native Android APK, pull real UsageStats screen-time if Usage Access is granted
     if (snap.environment === 'android-apk' && snap.permissions.usageStatsAccess) {
       const live = await readNativeLiveContext();
       if (live && Object.keys(live.todayUsageSecondsByPackage).length > 0) {
-        setState((prev) => ({
-          ...prev,
-          apps: prev.apps.map((app) => {
+        setState((prev) => {
+          let changed = false;
+          const nextApps = prev.apps.map((app) => {
             const realSec = live.todayUsageSecondsByPackage[app.packageName];
-            return typeof realSec === 'number' && realSec >= 0
-              ? { ...app, todaySeconds: Math.round(realSec) }
-              : app;
-          }),
-        }));
+            if (typeof realSec === 'number' && realSec >= 0) {
+              const rounded = Math.round(realSec);
+              if (rounded !== app.todaySeconds) {
+                changed = true;
+                return { ...app, todaySeconds: rounded };
+              }
+            }
+            return app;
+          });
+          return changed ? { ...prev, apps: nextApps } : prev;
+        });
       }
     }
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { DisplayFitMode } from '../types';
 import {
   type AdaptiveViewportMetrics,
@@ -17,34 +17,84 @@ function readLiveViewport(): { width: number; height: number } {
   };
 }
 
+function isEditingTextField(): boolean {
+  if (typeof document === 'undefined') return false;
+  const el = document.activeElement;
+  if (!el) return false;
+  const tag = el.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+}
+
 export function useAdaptiveViewport(mode: DisplayFitMode): AdaptiveViewportMetrics {
   const [metrics, setMetrics] = useState<AdaptiveViewportMetrics>(() => {
     const { width, height } = readLiveViewport();
     return computeViewportFit(width, height, mode);
   });
 
+  const lastAppliedRef = useRef<{ width: number; height: number; mode: DisplayFitMode }>({
+    width: metrics.width,
+    height: metrics.height,
+    mode,
+  });
+
   useEffect(() => {
-    const sync = () => {
+    let rafId: number | null = null;
+
+    const applySync = (force: boolean) => {
       const { width, height } = readLiveViewport();
+      const prev = lastAppliedRef.current;
+
+      // Ignore soft-keyboard vertical-only resize churn while typing in inputs on Android
+      if (
+        !force &&
+        width === prev.width &&
+        mode === prev.mode &&
+        (isEditingTextField() || Math.abs(height - prev.height) < 24)
+      ) {
+        return;
+      }
+
       const next = computeViewportFit(width, height, mode);
-      setMetrics(next);
+      const scaleChanged =
+        force ||
+        next.width !== prev.width ||
+        mode !== prev.mode ||
+        next.tier !== computeViewportFit(prev.width, prev.height, prev.mode).tier;
+
+      lastAppliedRef.current = { width, height, mode };
+
+      // Update CSS custom property smoothly without triggering a React re-render unless width/tier/mode changed
       applyViewportFitToDocument(next);
+      if (scaleChanged) {
+        setMetrics(next);
+      }
     };
 
-    sync();
+    const scheduleSync = () => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
+        applySync(false);
+      });
+    };
 
-    window.addEventListener('resize', sync);
-    window.addEventListener('orientationchange', sync);
+    applySync(true);
+
+    window.addEventListener('resize', scheduleSync, { passive: true });
+    window.addEventListener('orientationchange', scheduleSync, { passive: true });
     const vv = window.visualViewport;
     if (vv) {
-      vv.addEventListener('resize', sync);
+      vv.addEventListener('resize', scheduleSync, { passive: true });
     }
 
     return () => {
-      window.removeEventListener('resize', sync);
-      window.removeEventListener('orientationchange', sync);
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+      }
+      window.removeEventListener('resize', scheduleSync);
+      window.removeEventListener('orientationchange', scheduleSync);
       if (vv) {
-        vv.removeEventListener('resize', sync);
+        vv.removeEventListener('resize', scheduleSync);
       }
     };
   }, [mode]);

@@ -91,10 +91,34 @@ jobs:
           # Copy real native Android plugin, AccessibilityService, and inset-aware MainActivity
           mkdir -p android/app/src/main/java/com/snapout/guardian
           mkdir -p android/app/src/main/res/xml
+          mkdir -p android/app/src/main/res/drawable-v26
+          mkdir -p android/app/src/main/res/mipmap-anydpi-v26
           cp android-native/MainActivity.java android/app/src/main/java/com/snapout/guardian/MainActivity.java
           cp android-native/SnapOutGuardianPlugin.java android/app/src/main/java/com/snapout/guardian/SnapOutGuardianPlugin.java
           cp android-native/SnapOutAccessibilityService.java android/app/src/main/java/com/snapout/guardian/SnapOutAccessibilityService.java
           cp android-native/snapout_accessibility_service.xml android/app/src/main/res/xml/snapout_accessibility_service.xml
+
+          # Install SnapOut Fire Logo as Android Adaptive Icon (API 26+) + legacy mipmap PNGs
+          cp android-native/res/drawable-v26/snapout_icon_bg.xml android/app/src/main/res/drawable-v26/snapout_icon_bg.xml
+          cp android-native/res/drawable-v26/snapout_icon_fg.xml android/app/src/main/res/drawable-v26/snapout_icon_fg.xml
+          cp android-native/res/mipmap-anydpi-v26/ic_launcher.xml android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+          cp android-native/res/mipmap-anydpi-v26/ic_launcher_round.xml android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+          find android/app/src/main/res -name "ic_launcher_foreground.*" -delete || true
+
+          if command -v rsvg-convert >/dev/null 2>&1 || command -v convert >/dev/null 2>&1; then
+            for spec in "mdpi:48" "hdpi:72" "xhdpi:96" "xxhdpi:144" "xxxhdpi:192"; do
+              density="${spec%%:*}"
+              size="${spec##*:}"
+              target_dir="android/app/src/main/res/mipmap-${density}"
+              mkdir -p "$target_dir"
+              if command -v rsvg-convert >/dev/null 2>&1; then
+                rsvg-convert -w "$size" -h "$size" public/snapout-icon.svg -o "$target_dir/ic_launcher.png"
+              else
+                convert -background none -density 384 public/snapout-icon.svg -resize "${size}x${size}" "$target_dir/ic_launcher.png"
+              fi
+              cp "$target_dir/ic_launcher.png" "$target_dir/ic_launcher_round.png"
+            done
+          fi
 
           # Register all real Android permissions and AccessibilityService in AndroidManifest.xml
           node --input-type=commonjs -e '

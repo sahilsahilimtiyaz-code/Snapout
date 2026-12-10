@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Centered inside the 66dp Adaptive Icon safe zone -->
+    <group
+        android:translateX="22"
+        android:translateY="22">
+
+        <path android:pathData="M34.4,7.5C35.2,15.8 43.8,19.6 47.4,27.6C50.9,35.4 48.2,46.8 40.6,52.3C36.6,55.2 31.4,56.2 26.5,55C18.3,53 13,44.8 13.8,36.2C14.3,30.8 17.5,25.8 21.1,22.2C20.5,26.8 22.8,29.7 25.3,30.5C23.5,22.4 27.1,13.2 34.4,7.5Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="linear"
+                    android:startX="32"
+                    android:startY="6"
+                    android:endX="32"
+                    android:endY="58">
+                    <item android:color="#FFFF9442" android:offset="0.0" />
+                    <item android:color="#FFFF4D1C" android:offset="0.52" />
+                    <item android:color="#FFD92D14" android:offset="1.0" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <path android:pathData="M33.2,28.4C33.8,33.4 38.6,35.8 39.8,40.8C40.9,45.6 37.6,50.6 32.3,51.3C27.2,52 22.8,47.7 23.4,42.3C23.8,38.8 26.2,36.1 28.5,34.4C28.3,36.9 29.5,38.4 31,38.8C30.2,34.9 31.1,31.2 33.2,28.4Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="linear"
+                    android:startX="32"
+                    android:startY="26"
+                    android:endX="32"
+                    android:endY="54">
+                    <item android:color="#FFFFF2C6" android:offset="0.0" />
+                    <item android:color="#FFFF9642" android:offset="1.0" />
+                </gradient>
+            </aapt:attr>
+        </path>
+    </group>
+</vector>

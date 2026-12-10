@@ -5,9 +5,12 @@ import android.app.Activity;
 import android.app.AppOpsManager;
 import android.app.usage.UsageStats;
 import android.app.usage.UsageStatsManager;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
@@ -32,6 +35,8 @@ import java.util.Map;
 @CapacitorPlugin(name = "SnapOutGuardian")
 public class SnapOutGuardianPlugin extends Plugin {
     private static final int REQ_RUNTIME_PERMISSIONS = 4100;
+    private static final String PREFS_NAME = "snapout_private_prefs";
+    private static final String PREF_SECRETS_JSON = "provider_secrets_json";
 
     @PluginMethod
     public void getPermissionStatus(PluginCall call) {
@@ -247,6 +252,57 @@ public class SnapOutGuardianPlugin extends Plugin {
         }
         ret.put("todayUsageSecondsByPackage", usageByPackage);
         call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void saveProviderSecrets(PluginCall call) {
+        String payload = call.getString("payload", "");
+        try {
+            SharedPreferences prefs = getContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            prefs.edit().putString(PREF_SECRETS_JSON, payload != null ? payload : "").apply();
+            JSObject ret = new JSObject();
+            ret.put("saved", true);
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("Unable to save secrets: " + e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void loadProviderSecrets(PluginCall call) {
+        try {
+            SharedPreferences prefs = getContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            String payload = prefs.getString(PREF_SECRETS_JSON, "");
+            JSObject ret = new JSObject();
+            ret.put("payload", payload != null ? payload : "");
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("Unable to load secrets: " + e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void getClipboardText(PluginCall call) {
+        try {
+            ClipboardManager clipboard = (ClipboardManager) getContext().getSystemService(Context.CLIPBOARD_SERVICE);
+            String text = "";
+            if (clipboard != null && clipboard.hasPrimaryClip()) {
+                ClipData clip = clipboard.getPrimaryClip();
+                if (clip != null && clip.getItemCount() > 0) {
+                    CharSequence coerced = clip.getItemAt(0).coerceToText(getContext());
+                    if (coerced != null) {
+                        text = coerced.toString();
+                    }
+                }
+            }
+            JSObject ret = new JSObject();
+            ret.put("text", text);
+            call.resolve(ret);
+        } catch (Exception e) {
+            JSObject ret = new JSObject();
+            ret.put("text", "");
+            call.resolve(ret);
+        }
     }
 
     private boolean isAccessibilityServiceEnabled(Context context) {

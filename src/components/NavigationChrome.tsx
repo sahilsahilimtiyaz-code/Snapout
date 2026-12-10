@@ -29,7 +29,7 @@ export function DesktopTopBar({
   onQuickTest,
 }: NavigationChromeProps) {
   return (
-    <header className="hidden md:flex sticky top-0 z-30 items-center justify-between gap-8 px-6 lg:px-10 h-16 bg-[#0A0B0E]/82 backdrop-blur-xl border-b border-white/[0.08]">
+    <header className="hidden md:flex sticky top-0 z-30 items-center justify-between gap-8 px-6 lg:px-10 h-16 bg-[#0A0B0E]/92 backdrop-blur-md border-b border-white/[0.08]">
       <button
         type="button"
         onClick={() => onSelectTab('shield')}
@@ -95,7 +95,7 @@ export function MobileTopBar({
   };
 
   return (
-    <header className="md:hidden sticky top-0 z-30 safe-top safe-x bg-[#0A0B0E]/90 backdrop-blur-xl border-b border-white/[0.08]">
+    <header className="md:hidden sticky top-0 z-30 safe-top safe-x bg-[#0A0B0E]/97 border-b border-white/[0.08]">
       <div className="flex items-center justify-between gap-3 px-4 h-[52px]">
         <div className="flex items-center gap-2 min-w-0">
           <Flame className="w-5 h-5 text-[#FF4D1C] shrink-0" aria-hidden="true" />
@@ -128,7 +128,7 @@ export function MobileBottomNav({
   return (
     <nav
       aria-label="Mobile navigation"
-      className="md:hidden fixed bottom-0 inset-x-0 z-40 safe-bottom safe-x bg-[#0E1015]/94 backdrop-blur-xl border-t border-white/[0.08]"
+      className="md:hidden fixed bottom-0 inset-x-0 z-40 safe-bottom safe-x bg-[#0E1015]/98 border-t border-white/[0.08]"
     >
       <div className="h-[60px] grid grid-cols-5 items-center px-1">
         {NAV_ITEMS.map((item) => {

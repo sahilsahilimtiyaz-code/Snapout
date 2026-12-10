@@ -440,13 +440,12 @@ export function ShieldDashboard({
                   aria-label={`Guard ${app.name}`}
                   onClick={() => onToggleApp(app.id)}
                   className={`w-12 h-7 rounded-full p-1 transition-colors shrink-0 flex items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4D1C] ${
-                    app.enabled
-                      ? 'bg-[#FF4D1C] justify-end'
-                      : 'bg-[#252936] justify-start'
+                    app.enabled ? 'bg-[#FF4D1C]' : 'bg-[#252936]'
                   }`}
                 >
                   <motion.span
-                    layout
+                    initial={false}
+                    animate={{ x: app.enabled ? 20 : 0 }}
                     transition={SPRING_THUMB}
                     className="block w-5 h-5 rounded-full bg-white shadow-sm"
                   />
